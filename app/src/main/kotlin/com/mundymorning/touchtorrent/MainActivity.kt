@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         var status by remember { mutableStateOf("Paste a magnet link or open a .torrent file.") }
         var metadata by remember { mutableStateOf<TorrentMetadata?>(null) }
         val selected = remember { mutableStateMapOf<Int, Boolean>() }
+        var selectedFor by remember { mutableStateOf("") }
         val transfers by engine.transfers.collectAsState()
         val engineError by engine.lastError.collectAsState()
         val networkNotice by engine.networkNotice.collectAsState()
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 11: file manager)")
+            Text("Touch Torrent (milestone 2, slice 12: selection fix)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -245,7 +246,12 @@ class MainActivity : ComponentActivity() {
             Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Open .torrent file") }
             Text(status)
             metadata?.let { m ->
-                if (selected.isEmpty()) m.files.forEach { selected[it.index] = true }
+                // Reset the file checklist whenever a different torrent is loaded (it used to carry over from the last one).
+                if (selectedFor != m.infoHash) {
+                    selected.clear()
+                    m.files.forEach { selected[it.index] = true }
+                    selectedFor = m.infoHash
+                }
                 Text("${m.name}\n${m.infoHash}\n${m.files.size} files, ${m.totalSizeBytes} bytes")
                 Button(onClick = {
                     try {
@@ -255,7 +261,12 @@ class MainActivity : ComponentActivity() {
                         ) {
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        engine.addTransfer(m, saveDir, selected.filterValues { it }.keys)
+                        val chosen = m.files.map { it.index }.filter { selected[it] ?: true }.toSet()
+                        if (chosen.isEmpty()) {
+                            status = "No files are ticked. Tick at least one file to download."
+                            return@Button
+                        }
+                        engine.addTransfer(m, saveDir, chosen)
                         Breadcrumbs.add(this@MainActivity, "transfer added ${m.infoHash.take(8)}")
                         ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, TorrentService::class.java))
                         status = "Started: ${m.name}"

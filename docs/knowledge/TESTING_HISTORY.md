@@ -70,3 +70,7 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 ## 2026-11-22 11:56 — Slice 11 file manager: owner device report (`Touch-Torrent-debug-28`)
 - Owner message: "Everything works". Owner-reported on the Galaxy S26 Ultra; no per-feature breakdown, screenshots or logs were provided, so which features were exercised is not recorded.
 - Treat the file manager as device-checked by the owner at a summary level only. Specific risks (save to Downloads, copy to a picked folder, document provider in the system picker, torrent guards) are not individually confirmed.
+
+## 2026-11-22 11:48-11:58 — Wifi-only policy confirmed; smb_nes_4 downloaded nothing (slice 11, `Touch-Torrent-debug-28`)
+- Log: 11:48:46 `network: mobile data, mobile data allowed=false, transfers allowed=false`; 11:51:27 `network policy: session paused (network not allowed)`; 11:52:06 owner allowed mobile data -> `network policy: session resumed`. So wifi-only default, the pause and the toggle all worked on the phone.
+- Same log: `wanted=0` for smb_nes_4 (see KI-005). Owner also reported the file manager Import works (a file transferred into the folder appears in Files with a thumbnail) and that the torrent's files were not in the folder.

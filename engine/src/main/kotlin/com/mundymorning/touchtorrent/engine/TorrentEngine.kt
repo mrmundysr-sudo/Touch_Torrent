@@ -218,6 +218,16 @@ class TorrentEngine(
             .filter { selectedFileIndexes == null || it.index in selectedFileIndexes }
             .sumOf { it.sizeBytes }
         val available = saveDir.usableSpace
+        log?.invoke(
+            "addTransfer ${metadata.infoHash.take(8)} name='${metadata.name}' files=${metadata.files.size} " +
+                "selected=${selectedFileIndexes?.size ?: "all"} wanted=$wanted total=${metadata.totalSizeBytes}",
+        )
+        if (wanted <= 0L) {
+            throw IllegalArgumentException(
+                "Nothing to download: the selected files add up to 0 bytes " +
+                    "(${metadata.files.size} files listed, ${selectedFileIndexes?.size ?: "all"} selected)",
+            )
+        }
         if (wanted > available) throw InsufficientSpaceException(wanted, available)
 
         val info = TorrentInfo.bdecode(metadata.torrentBytes)
