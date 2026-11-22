@@ -36,3 +36,10 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - This may also explain the very first report that smb_nes_4 "doesn't start, resume doesn't help"; not proven.
 - Device confirmation (owner log 12:07-12:12, `Touch-Torrent-debug-31`): `addTransfer aa2a115e name='smb_nes_4' files=53 selected=53 wanted=851320 total=851320`; downloaded in about 3 s once mobile data was allowed (12:08:16 resumed, 12:08:19 finished); Files tab shows folder `smb_nes_4` with 53 items.
 
+
+## KI-006 — Saved transfers: limits of the first version (open, by design for slice 13)
+- Resume data is saved every 30 s and on pause/finish/stop, so a hard process kill can lose up to 30 s of progress bookkeeping; libtorrent then rechecks files on restore (a CHECKING phase), it does not re-download verified data.
+- "Start download" always downloads all files (the file list is unknown until metadata arrives). Choosing files first still needs "Fetch metadata". A magnet whose real size exceeds free space is paused with a warning only after metadata arrives.
+- The service Stop action and the Android 15 dataSync timeout pause every transfer and mark them paused, so they stay paused after a restart until the owner resumes them.
+- Restoring is triggered when MainActivity is created; nothing restores transfers if the process restarts without the activity (the foreground service is not sticky).
+- Not verified on any device. Duplicate handling: adding a magnet already in the list is refused; "Fetch metadata" on a magnet already downloading is untested.

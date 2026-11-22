@@ -19,12 +19,12 @@ Use a simple readable temporary interface.
 
 - [ ] Search across verified working providers; enable/disable controls and clear provider errors.
 - [ ] Results: title, size, seeders, provider, sorting and filtering.
-- [ ] Magnet links and .torrent imports, including Android share/open actions.
+- [ ] Magnet links and .torrent imports, including Android share/open actions. (Magnet "Start download" built in slice 13, awaiting device verification; share/open intents not built.)
 - [ ] Retrieve metadata and allow individual file selection before downloading.
 - [ ] Transfer list with progress, speed, status and actionable failure messages.
 - [ ] Pause, resume, cancel; distinguish removing a transfer from deleting its files.
 - [ ] Background downloads with progress notifications and notification controls.
-- [ ] Persistent transfer state and recovery after process/app restarts.
+- [ ] Persistent transfer state and recovery after process/app restarts. (Slice 13 built and CI-verified, awaiting device verification; see KI-006.)
 - [ ] Remembered download-folder selection; dedicated app folder by default where Android permits.
 - [ ] Available-space checks and graceful storage errors.
 - [ ] Basic upload/download speed limits, Wi-Fi-only mode and seeding controls.

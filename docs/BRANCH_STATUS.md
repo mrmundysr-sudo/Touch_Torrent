@@ -4,9 +4,9 @@
 
 ## Current handoff (fill with verified facts)
 - Default branch: `main` (verified at initialization)
-- Active development branch: `claude/phase1-foundation` (verified 2026-11-22: remote head 68a624d; branch is 16 ahead / 0 behind `main`; `dev/phase1-foundation` 8ec2585 is docs-only and behind this branch)
+- Active development branch: `claude/phase1-foundation` (verified 2026-11-22 via git fetch: remote head d3eea42 after slice 13; no other remote branches after git fetch; open PRs were not checked because `gh pr list` needs GraphQL, which is blocked in this environment)
 - Latest verified APK branch / commit: **Not established**
-- Latest successful GitHub Actions run / artifact: run 45035876176 / `Touch-Torrent-debug-19` (commit 68a624d, success; code identical to 56a3660 / run 45035722837 / `Touch-Torrent-debug-18`); device-verified download on one phone, see `docs/knowledge/TESTING_HISTORY.md`
+- Latest successful GitHub Actions run / artifact: run 45053602126 / `Touch-Torrent-debug-33` (commit d3eea42, success, CI only; the last device-verified build is `Touch-Torrent-debug-31`, commit 87c79ed)
 - Open PRs and their base/head: **Check GitHub**
 - Recommended starting ref for next task: **Determine after verification**
 - Current approved task: **See docs/DEVELOPMENT_PLAN.md and owner instructions**
