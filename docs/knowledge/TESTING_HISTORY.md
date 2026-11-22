@@ -61,3 +61,8 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Most peers disconnected as "upload to upload connection" (both sides seeding), so no upload traffic occurred and the limit's effect on speed is NOT verified.
 - Not established: whether stop-on-complete paused the torrent when it finished (that part of the log is gone), whether wifi-only held transfers at the hotel, the "waiting for wifi" text. The torrent being unpaused is consistent with the owner having tapped Resume (which means "seed this one"), but that is an assumption.
 - Follow-up slice 10: DHT chatter removed from the log, log is append-only and keeps 600 lines, status line gains `up` and `upRate`, a `resume ... keepSeeding=` line is logged.
+
+## 2026-11-22 — Slice 11 built-in file manager (CI only; no device test yet) — `dd55508`, CI run 45045487026
+- Built: Transfers/Files tabs; Files screen with breadcrumbs, search (with subfolders), sort (name/date/size/type, asc/desc), hidden toggle, image thumbnails, multi-select, open, share, rename, delete, new folder, copy/cut/paste, compress/extract zip, import files, copy/move to public Downloads (MediaStore), copy/move to a picked folder (system picker), progress + cancel, details, storage summary, torrent-aware warnings (remove torrent and continue), FileProvider, document provider so other apps can pick the downloads.
+- CI compiled and produced the APK. Nothing here has run on a device: every feature is untested until the owner tries it.
+- Known gaps: no grid view, no in-app image/video viewer (uses other apps), no undo, empty folders are not copied to Downloads, the document provider does not notify the torrent engine of deletes or renames.
