@@ -25,6 +25,17 @@ class TouchTorrentApp : Application() {
         CrashReporter.install(this)
         Breadcrumbs.add(this, "process start")
         EngineHolder.logger = { EventLog.add(this, it) }
+        val prefs = getSharedPreferences(TEST_PREFS, MODE_PRIVATE)
+        EngineHolder.posixDiskIo = prefs.getBoolean(PREF_POSIX, false)
+        EngineHolder.tcpOnly = prefs.getBoolean(PREF_TCP_ONLY, false)
+        EngineHolder.maxConnections = if (prefs.getBoolean(PREF_MAX8, false)) 8 else 0
         handler.postDelayed(heartbeat, 3_000)
+    }
+
+    companion object {
+        const val TEST_PREFS = "test_prefs"
+        const val PREF_POSIX = "posix_disk_io"
+        const val PREF_TCP_ONLY = "tcp_only"
+        const val PREF_MAX8 = "max_8_connections"
     }
 }

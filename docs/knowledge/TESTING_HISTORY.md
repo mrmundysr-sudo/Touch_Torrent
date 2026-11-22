@@ -22,3 +22,10 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Establishes: the add flow runs and the transfer is listed; the process stayed alive long enough to take the screenshots.
 - Does not establish: any data transferred, the cause of 0 peers, or whether the earlier crash is fixed. Event log was not visible, so no cause can be stated yet.
 
+## 2026-11-21 — Slice 4 diagnostics (`Touch-Torrent-debug-16`, commit 0e41ec7, CI run 44979173585)
+- Device: Galaxy S26 Ultra, Android 17, cellular 5G UC (owner screenshots 22:10-22:16 local; owner did not state Wi-Fi vs cellular, status bar shows 5G).
+- 22:10 run (engine log pasted): listening OK on 6881 (TCP and uTP, IPv4 and IPv6) after one `LISTEN_FAILED ... enum_route Operation not supported`; DHT `get_peers` sent to bootstrap nodes, `dhtNodes=0`, no replies in the first 6 s.
+- 22:15 run (screenshots): `EXTERNAL_IP` received, `dhtNodes=32`, many `DHT_REPLY`, about 60 outgoing peer connections, a few `Connection reset by peer`, then the process was killed about 2-4 s after peers appeared (exit record SIGNALED status 2, foreground). Same pattern at 22:14.
+- Establishes: the network path and DHT work; the engine log panel and crash banner work on device; the death correlates with first peer connections.
+- Does not establish: the cause of the kill, or any data transferred.
+

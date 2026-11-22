@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 4: diagnostics)")
+            Text("Touch Torrent (milestone 2, slice 5: crash isolation)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -108,6 +108,36 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = { CrashReporter.clear(this@MainActivity); crash = null }) { Text("Dismiss") }
             }
             engineError?.let { Text("Engine error: $it") }
+            val testPrefs = remember { getSharedPreferences(TouchTorrentApp.TEST_PREFS, Context.MODE_PRIVATE) }
+            var posix by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_POSIX, false)) }
+            var tcpOnly by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_TCP_ONLY, false)) }
+            var max8 by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_MAX8, false)) }
+            Text("Test switches (for isolating the crash). Disk I/O active this run: ${if (engine.usePosixDiskIo) "posix" else "memory-mapped"}")
+            Row {
+                Checkbox(checked = posix, onCheckedChange = {
+                    posix = it
+                    testPrefs.edit().putBoolean(TouchTorrentApp.PREF_POSIX, it).apply()
+                })
+                Text("Posix disk I/O (swipe the app away and reopen to apply)")
+            }
+            Row {
+                Checkbox(checked = tcpOnly, onCheckedChange = {
+                    tcpOnly = it
+                    testPrefs.edit().putBoolean(TouchTorrentApp.PREF_TCP_ONLY, it).apply()
+                    EngineHolder.tcpOnly = it
+                    engine.tcpOnly = it
+                })
+                Text("TCP only (no uTP), applies now")
+            }
+            Row {
+                Checkbox(checked = max8, onCheckedChange = {
+                    max8 = it
+                    testPrefs.edit().putBoolean(TouchTorrentApp.PREF_MAX8, it).apply()
+                    EngineHolder.maxConnections = if (it) 8 else 0
+                    engine.maxConnections = if (it) 8 else 0
+                })
+                Text("Max 8 connections, applies now")
+            }
             OutlinedTextField(
                 value = magnet,
                 onValueChange = { magnet = it },

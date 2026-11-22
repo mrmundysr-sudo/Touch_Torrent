@@ -8,9 +8,26 @@ object EngineHolder {
     @Volatile
     var logger: ((String) -> Unit)? = null
 
+    /** Diagnostic switches, loaded from preferences by the Application before the engine is first used. */
+    @Volatile
+    var posixDiskIo = false
+
+    @Volatile
+    var tcpOnly = false
+
+    @Volatile
+    var maxConnections = 0
+
     @Volatile
     var created = false
         private set
 
-    val engine: TorrentEngine by lazy { created = true; TorrentEngine().also { it.log = logger } }
+    val engine: TorrentEngine by lazy {
+        created = true
+        TorrentEngine(posixDiskIo).also {
+            it.log = logger
+            it.tcpOnly = tcpOnly
+            it.maxConnections = maxConnections
+        }
+    }
 }

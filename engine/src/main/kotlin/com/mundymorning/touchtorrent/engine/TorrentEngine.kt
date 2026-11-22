@@ -16,10 +16,13 @@ import org.libtorrent4j.Priority
 import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
+import org.libtorrent4j.SessionParams
+import org.libtorrent4j.SettingsPack
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
+import org.libtorrent4j.swig.settings_pack
 import org.libtorrent4j.swig.torrent_flags_t
 import java.io.File
 
@@ -28,7 +31,10 @@ import java.io.File
  * Milestone 2 slice 2: metadata plus add / pause / resume / remove with polled status.
  * Persistence and background service are separate slices.
  */
-class TorrentEngine {
+class TorrentEngine(
+    /** Use the portable posix disk back-end instead of memory-mapped files (diagnostic switch; fixed per session). */
+    val usePosixDiskIo: Boolean = false,
+) {
     private val session = SessionManager()
     private val lock = Any()
     /** Optional diagnostic sink; the app wires this to its event log. */
@@ -66,8 +72,11 @@ class TorrentEngine {
         if (!session.isRunning) {
             log?.invoke("session start begin")
             session.addListener(alertLogger)
-            session.start()
-            log?.invoke("session start done")
+            val params = SessionParams()
+            if (usePosixDiskIo) params.setPosixDiskIO()
+            session.start(params)
+            log?.invoke("session start done diskIo=${if (usePosixDiskIo) "posix" else "mmap"}")
+            applyLimits()
         }
         if (pollJob == null) {
             pollJob = scope.launch {
@@ -76,6 +85,34 @@ class TorrentEngine {
                     delay(1000)
                 }
             }
+        }
+    }
+
+    /** Diagnostic switch: disable uTP so peers connect over TCP only. Applies immediately when running. */
+    var tcpOnly: Boolean = false
+        set(value) {
+            field = value
+            applyLimits()
+        }
+
+    /** Diagnostic switch: cap total peer connections (0 = libtorrent default of 200). */
+    var maxConnections: Int = 0
+        set(value) {
+            field = value
+            applyLimits()
+        }
+
+    private fun applyLimits() {
+        if (!session.isRunning) return
+        try {
+            val pack = SettingsPack()
+            pack.connectionsLimit(if (maxConnections > 0) maxConnections else 200)
+            pack.setBoolean(settings_pack.bool_types.enable_outgoing_utp.swigValue(), !tcpOnly)
+            pack.setBoolean(settings_pack.bool_types.enable_incoming_utp.swigValue(), !tcpOnly)
+            session.applySettings(pack)
+            log?.invoke("limits applied tcpOnly=$tcpOnly maxConnections=${if (maxConnections > 0) maxConnections else 200}")
+        } catch (t: Throwable) {
+            _lastError.value = "applyLimits failed: " + t.stackTraceToString().take(1500)
         }
     }
 
