@@ -25,6 +25,7 @@ class TouchTorrentApp : Application() {
         CrashReporter.install(this)
         Breadcrumbs.add(this, "process start")
         EngineHolder.logger = { EventLog.add(this, it) }
+        EngineHolder.stateDir = java.io.File(filesDir, "transfers")
         val prefs = getSharedPreferences(TEST_PREFS, MODE_PRIVATE)
         EngineHolder.posixDiskIo = prefs.getBoolean(PREF_POSIX, true)
         EngineHolder.tcpOnly = prefs.getBoolean(PREF_TCP_ONLY, false)

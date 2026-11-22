@@ -29,6 +29,10 @@ object EngineHolder {
     @Volatile
     var networkAllowed = false
 
+    /** Folder for saved transfers and resume data, set by the Application. */
+    @Volatile
+    var stateDir: java.io.File? = null
+
     @Volatile
     var created = false
         private set
@@ -37,6 +41,7 @@ object EngineHolder {
         created = true
         TorrentEngine(posixDiskIo).also {
             it.log = logger
+            stateDir?.let { dir -> it.useStateDir(dir) }
             it.tcpOnly = tcpOnly
             it.maxConnections = maxConnections
             it.stopOnComplete = stopOnComplete

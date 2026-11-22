@@ -51,6 +51,8 @@ import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
 import java.io.File
 import com.mundymorning.touchtorrent.ui.theme.TouchTorrentTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Breadcrumbs.add(this, "activity create")
+        restoreSavedTransfers() // idempotent: only the first call after process start does anything
         val version = EngineInfo.libtorrentVersion()
         setContent {
             TouchTorrentTheme {
@@ -80,8 +83,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Re-adds the transfers saved by the last run (off the main thread) and starts the service if any are active. */
+    private fun restoreSavedTransfers() {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val active = engine.restoreSaved()
+                Breadcrumbs.add(this@MainActivity, "restored active=$active")
+                if (active > 0) {
+                    ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, TorrentService::class.java))
+                }
+            } catch (t: Throwable) {
+                EventLog.add(this@MainActivity, "restore crashed: ${t.javaClass.simpleName} ${t.message}")
+            }
+        }
+    }
+
     override fun onStop() {
         Breadcrumbs.add(this, "activity stop")
+        engine.saveState()
         super.onStop()
     }
 
@@ -120,9 +139,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 12: selection fix)")
+            Text("Touch Torrent (milestone 2, slice 13: magnet start + saved transfers)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -130,6 +150,10 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = { CrashReporter.clear(this@MainActivity); crash = null }) { Text("Dismiss") }
             }
             engineError?.let { Text("Engine error: $it") }
+            engineWarning?.let {
+                Text("Warning: $it")
+                Button(onClick = { engine.dismissWarning() }) { Text("Dismiss warning") }
+            }
 
             // ---- Settings: network, seeding, upload limit ----
             val allowMobile by NetworkPolicy.allowMobile.collectAsState()
@@ -242,7 +266,25 @@ class MainActivity : ComponentActivity() {
                         status = "Error: ${e.message}"
                     }
                 }
-            }) { Text("Fetch metadata") }
+            }) { Text("Fetch metadata (then choose files)") }
+            Button(onClick = {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    val hash = engine.addMagnet(magnet.trim(), saveDir)
+                    Breadcrumbs.add(this@MainActivity, "magnet added ${hash.take(8)}")
+                    ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, TorrentService::class.java))
+                    magnet = ""
+                    status = "Magnet added. It looks for peers, fetches the file list and then downloads ALL files. " +
+                        "To pick files first, use \"Fetch metadata\" instead."
+                } catch (e: Exception) {
+                    status = "Error: ${e.message}"
+                }
+            }) { Text("Start download (all files)") }
             Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Open .torrent file") }
             Text(status)
             metadata?.let { m ->

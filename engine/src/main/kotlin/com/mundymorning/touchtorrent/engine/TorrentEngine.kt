@@ -11,25 +11,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.libtorrent4j.AddTorrentParams
 import org.libtorrent4j.AlertListener
 import org.libtorrent4j.Priority
+import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.Alert
+import org.libtorrent4j.alerts.AlertType
+import org.libtorrent4j.alerts.MetadataReceivedAlert
+import org.libtorrent4j.alerts.SaveResumeDataAlert
+import org.libtorrent4j.alerts.TorrentFinishedAlert
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
 import org.libtorrent4j.SettingsPack
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
+import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
+import org.libtorrent4j.Vectors
+import org.libtorrent4j.swig.error_code
+import org.libtorrent4j.swig.libtorrent
 import org.libtorrent4j.swig.settings_pack
 import org.libtorrent4j.swig.torrent_flags_t
 import java.io.File
 
 /**
  * Thin wrapper around libtorrent4j. No UI, search or media code belongs here.
- * Milestone 2 slice 2: metadata plus add / pause / resume / remove with polled status.
- * Persistence and background service are separate slices.
+ * Metadata, add (from a torrent or a magnet link) / pause / resume / remove with polled status, and saved
+ * transfers: call [useStateDir] and [restoreSaved] on app start to continue where the last run stopped.
  */
 class TorrentEngine(
     /**
@@ -76,10 +86,202 @@ class TorrentEngine(
     private val _transfers = MutableStateFlow<List<TransferSnapshot>>(emptyList())
     val transfers: StateFlow<List<TransferSnapshot>> = _transfers
 
+    // ---- Saved transfers (survive app and process restarts) ----
+    private var store: TransferStore? = null
+
+    /** Sets the folder for saved transfer records and libtorrent resume data. Call before [restoreSaved]. */
+    fun useStateDir(dir: File) {
+        store = TransferStore(dir)
+    }
+
+    private val savedLock = Any()
+    private val saved = HashMap<String, SavedTransfer>()
+    private var restored = false
+
+    /** Torrents that must be paused as soon as libtorrent has added them (restored paused or finished ones). */
+    private val pendingPause: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private val _warning = MutableStateFlow<String?>(null)
+
+    /** A problem the user should see that is not a crash, e.g. a magnet whose files turned out not to fit. */
+    val warning: StateFlow<String?> = _warning
+    fun dismissWarning() { _warning.value = null }
+
+    private val lifecycleListener = object : AlertListener {
+        override fun types(): IntArray? = intArrayOf(
+            AlertType.ADD_TORRENT.swig(),
+            AlertType.SAVE_RESUME_DATA.swig(),
+            AlertType.METADATA_RECEIVED.swig(),
+            AlertType.TORRENT_FINISHED.swig(),
+        )
+
+        override fun alert(alert: Alert<*>) {
+            try {
+                when (alert.type()) {
+                    AlertType.ADD_TORRENT -> onAdded(alert as AddTorrentAlert)
+                    AlertType.SAVE_RESUME_DATA -> onResumeData(alert as SaveResumeDataAlert)
+                    AlertType.METADATA_RECEIVED -> onMetadata((alert as MetadataReceivedAlert).handle())
+                    AlertType.TORRENT_FINISHED -> requestResume((alert as TorrentFinishedAlert).handle())
+                    else -> {}
+                }
+            } catch (t: Throwable) {
+                log?.invoke("lifecycle alert failed: ${t.javaClass.simpleName} ${t.message}")
+            }
+        }
+    }
+
+    private fun onAdded(a: AddTorrentAlert) {
+        val h = a.handle()
+        if (a.error().isError) {
+            log?.invoke("add failed: ${a.error().message}")
+            return
+        }
+        if (!h.isValid) return
+        val hash = h.infoHash().toString()
+        if (pendingPause.remove(hash)) {
+            h.unsetFlags(TorrentFlags.AUTO_MANAGED)
+            h.pause()
+            log?.invoke("restore: ${hash.take(8)} kept paused")
+        }
+    }
+
+    private fun onResumeData(a: SaveResumeDataAlert) {
+        val hash = a.handle().infoHash().toString()
+        if (synchronized(savedLock) { !saved.containsKey(hash) }) return // removed meanwhile
+        store?.saveResumeData(hash, AddTorrentParams.writeResumeDataBuf(a.params()))
+    }
+
+    /** A magnet link's metadata arrived: remember the real name, save it, and make sure the files fit. */
+    private fun onMetadata(h: TorrentHandle) {
+        if (!h.isValid) return
+        val hash = h.infoHash().toString()
+        val ti = h.torrentFile() ?: return
+        log?.invoke("metadata received ${hash.take(8)} name='${ti.name()}' files=${ti.numFiles()} total=${ti.totalSize()}")
+        val rec = synchronized(savedLock) { saved[hash] } ?: return
+        updateSaved(hash) { it.copy(name = ti.name()) }
+        requestResume(h)
+        if (rec.magnet != null && rec.selected == null) {
+            val free = File(rec.saveDir).usableSpace
+            if (ti.totalSize() > free) {
+                h.unsetFlags(TorrentFlags.AUTO_MANAGED)
+                h.pause()
+                updateSaved(hash) { it.copy(paused = true) }
+                _warning.value = "Not enough free space for ${ti.name()}: it needs ${ti.totalSize()} bytes but only $free " +
+                    "bytes are free. The transfer is paused; free some space and resume it, or remove it."
+                log?.invoke("magnet ${hash.take(8)} paused: needs ${ti.totalSize()} B, free $free B")
+            }
+        }
+    }
+
+    private fun requestResume(h: TorrentHandle) {
+        try {
+            if (h.isValid) h.saveResumeData(TorrentHandle.SAVE_INFO_DICT)
+        } catch (t: Throwable) {
+            log?.invoke("saveResumeData failed: ${t.message}")
+        }
+    }
+
+    /** Asks libtorrent for fresh resume data; the answers arrive as alerts and are written by [onResumeData]. */
+    private fun requestResumeDataForAll(force: Boolean) {
+        if (store == null || !session.isRunning) return
+        val hashes = synchronized(lock) { tracked.toList() }
+        for (hash in hashes) {
+            try {
+                val h = session.find(Sha1Hash.parseHex(hash)) ?: continue
+                if (h.isValid && (force || h.needSaveResumeData())) requestResume(h)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Saves resume data for every transfer now (call when the app goes to the background). */
+    fun saveState() = requestResumeDataForAll(force = true)
+
+    private fun putSaved(t: SavedTransfer) {
+        synchronized(savedLock) { saved[t.infoHash] = t }
+        store?.save(t)
+    }
+
+    private fun updateSaved(hash: String, change: (SavedTransfer) -> SavedTransfer) {
+        val next = synchronized(savedLock) {
+            val cur = saved[hash] ?: return
+            val n = change(cur)
+            if (n == cur) return
+            saved[hash] = n
+            n
+        }
+        store?.save(next)
+    }
+
+    /**
+     * Re-adds every saved transfer. Unfinished ones continue, paused ones (and finished ones that stop on
+     * completion) stay paused. Safe to call more than once. Returns how many restored transfers are active
+     * (not paused), so the caller knows whether to start the foreground service.
+     */
+    fun restoreSaved(): Int {
+        val s = store ?: return 0
+        synchronized(savedLock) {
+            if (restored) return 0
+            restored = true
+        }
+        start()
+        val items = s.loadAll { log?.invoke("restore: skipped unreadable record $it") }
+        var n = 0
+        var active = 0
+        for (t in items) {
+            try {
+                restoreOne(s, t)
+                n++
+                if (!t.paused) active++
+            } catch (e: Throwable) {
+                log?.invoke("restore failed for ${t.infoHash.take(8)}: ${e.javaClass.simpleName} ${e.message}")
+                _warning.value = "Could not restore \"${t.name}\": ${e.message}"
+            }
+        }
+        log?.invoke("restore: $n of ${items.size} saved transfers re-added, $active active")
+        return active
+    }
+
+    private fun restoreOne(s: TransferStore, t: SavedTransfer) {
+        val saveDir = File(t.saveDir)
+        saveDir.mkdirs()
+        val resumeFile = s.resumeFile(t.infoHash)
+        val info: TorrentInfo? = s.torrentBytes(t.infoHash)?.let { TorrentInfo.bdecode(it) }
+            ?: resumeFile?.let { infoFromResume(it) }
+        synchronized(savedLock) { saved[t.infoHash] = t }
+        synchronized(lock) { tracked.add(t.infoHash) }
+        if (t.keepSeeding) keepSeeding.add(t.infoHash)
+        val flags = if (t.paused) TorrentFlags.PAUSED else torrent_flags_t()
+        if (t.paused) pendingPause.add(t.infoHash)
+        log?.invoke(
+            "restore ${t.infoHash.take(8)} name='${t.name}' paused=${t.paused} keepSeeding=${t.keepSeeding} " +
+                "source=${if (info != null && info.isValid) "metadata" else "magnet"} resumeData=${resumeFile != null}",
+        )
+        if (info != null && info.isValid) {
+            val priorities = Array(info.numFiles()) { i ->
+                if (t.selected == null || i in t.selected) Priority.DEFAULT else Priority.IGNORE
+            }
+            session.download(info, saveDir, resumeFile, priorities, null, flags)
+        } else if (t.magnet != null) {
+            session.download(t.magnet, saveDir, flags)
+        } else {
+            throw IllegalStateException("no torrent data and no magnet link were saved")
+        }
+    }
+
+    private fun infoFromResume(file: File): TorrentInfo? = try {
+        val ec = error_code()
+        val params = libtorrent.read_resume_data_ex(Vectors.bytes2byte_vector(file.readBytes()), ec)
+        if (ec.value() != 0) null else AddTorrentParams(params).torrentInfo
+    } catch (_: Throwable) {
+        null
+    }
+
     fun start() = synchronized(lock) {
         if (!session.isRunning) {
             log?.invoke("session start begin")
             session.addListener(alertLogger)
+            session.addListener(lifecycleListener)
             val params = SessionParams()
             if (usePosixDiskIo) params.setPosixDiskIO()
             session.start(params)
@@ -89,9 +291,11 @@ class TorrentEngine(
         }
         if (pollJob == null) {
             pollJob = scope.launch {
+                var ticks = 0
                 while (isActive) {
                     publish()
                     delay(1000)
+                    if (++ticks % RESUME_SAVE_INTERVAL_S == 0) requestResumeDataForAll(force = false)
                 }
             }
         }
@@ -238,13 +442,50 @@ class TorrentEngine(
         log?.invoke("download() call, wanted=$wanted available=$available")
         session.download(info, saveDir, null, priorities, null, torrent_flags_t())
         log?.invoke("download() returned")
+        store?.saveTorrentBytes(metadata.infoHash, metadata.torrentBytes)
+        putSaved(
+            SavedTransfer(
+                infoHash = metadata.infoHash,
+                name = metadata.name,
+                magnet = null,
+                saveDir = saveDir.absolutePath,
+                selected = selectedFileIndexes,
+                paused = false,
+                keepSeeding = false,
+            ),
+        )
+    }
+
+    /**
+     * Adds a magnet link straight to the session: metadata is fetched in the background and then all files
+     * download. Returns the info hash. Use [fetchMagnetMetadata] + [addTransfer] instead to choose files first.
+     * @throws IllegalArgumentException if the link is invalid or already in the list
+     */
+    fun addMagnet(magnetUri: String, saveDir: File): String {
+        start()
+        if (!saveDir.isDirectory && !saveDir.mkdirs()) {
+            throw StorageUnavailableException("Cannot create download folder: ${saveDir.path}")
+        }
+        if (!saveDir.canWrite()) throw StorageUnavailableException("Download folder is not writable: ${saveDir.path}")
+        val uri = magnetUri.trim()
+        val params = AddTorrentParams.parseMagnetUri(uri)
+        val hash = params.infoHashes.best.toString()
+        if (synchronized(lock) { hash in tracked }) throw IllegalArgumentException("This torrent is already in the list")
+        val name = params.name.ifBlank { hash }
+        log?.invoke("addMagnet ${hash.take(8)} name='$name' free=${saveDir.usableSpace}")
+        synchronized(lock) { tracked.add(hash) }
+        putSaved(SavedTransfer(hash, name, uri, saveDir.absolutePath, null, paused = false, keepSeeding = false))
+        session.download(uri, saveDir, torrent_flags_t())
+        return hash
     }
 
     fun pause(infoHash: String) {
         keepSeeding.remove(infoHash)
+        updateSaved(infoHash) { it.copy(paused = true, keepSeeding = false) }
         withHandle(infoHash) { h ->
             h.unsetFlags(TorrentFlags.AUTO_MANAGED)
             h.pause()
+            requestResume(h)
         }
     }
 
@@ -253,6 +494,7 @@ class TorrentEngine(
         val complete = isComplete(infoHash)
         if (complete) keepSeeding.add(infoHash)
         log?.invoke("resume ${infoHash.take(8)} complete=$complete keepSeeding=${infoHash in keepSeeding}")
+        updateSaved(infoHash) { it.copy(paused = false, keepSeeding = complete) }
         withHandle(infoHash) { h ->
             h.setFlags(TorrentFlags.AUTO_MANAGED)
             h.resume()
@@ -279,14 +521,21 @@ class TorrentEngine(
         if (done && !paused) {
             handle.unsetFlags(TorrentFlags.AUTO_MANAGED)
             handle.pause()
+            updateSaved(hash) { it.copy(paused = true, keepSeeding = false) }
+            requestResume(handle)
             log?.invoke("seeding policy: stopped ${hash.take(8)} after completion")
         }
     }
 
     /** Removes the transfer from the session; downloaded files stay unless [deleteFiles] is true. */
     fun remove(infoHash: String, deleteFiles: Boolean) {
-        val handle = session.find(Sha1Hash.parseHex(infoHash)) ?: return
-        if (deleteFiles) session.remove(handle, SessionHandle.DELETE_FILES) else session.remove(handle)
+        synchronized(savedLock) { saved.remove(infoHash) }
+        store?.delete(infoHash)
+        pendingPause.remove(infoHash)
+        val handle = session.find(Sha1Hash.parseHex(infoHash))
+        if (handle != null) {
+            if (deleteFiles) session.remove(handle, SessionHandle.DELETE_FILES) else session.remove(handle)
+        }
         synchronized(lock) { tracked.remove(infoHash) }
         keepSeeding.remove(infoHash)
         publish()
@@ -406,6 +655,11 @@ class TorrentEngine(
             seeds = numSeeds(),
             errorMessage = if (err.isError) err.message else null,
         )
+    }
+
+    private companion object {
+        /** How often resume data is refreshed while running, in seconds. */
+        const val RESUME_SAVE_INTERVAL_S = 30
     }
 
     private fun TorrentInfo.toMetadata(bytes: ByteArray): TorrentMetadata {
