@@ -10,3 +10,8 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Device test (manual, owner's phone, screenshot supplied 2026-11-21 20:46 local, device: Samsung Galaxy S26 Ultra, model SM-S948U; Android 17, One UI 9.0, build CP2A.260605.016.S948USQS6BZK4, kernel 6.12.69): app installed and launched; screen showed "Touch Torrent (milestone 1 skeleton)" and "libtorrent: 2.1.0.0".
 - Establishes: the libtorrent4j native library loads and reports a version on that device.
 - Does not establish: any search, download, service, storage or recovery behavior; other devices/ABIs; the APK was installed from the Actions artifact (assumed, not stated).
+
+## 2026-11-21 — Engine slice 1 (metadata)
+- Commit 639ad07fa0f8f6351bc65cb08007cbade2e332c9; CI run 44973645481 success (compile/package only).
+- Device (Galaxy S26 Ultra, Android 17): opening a lawful ubuntu-26.04.1-desktop-amd64.iso .torrent file listed 1 file, 6482409472 bytes, info hash 5b1e0d98…974b39f (screenshot supplied).
+- Owner reported "They work" for the other checks (magnet fetch, airplane mode) with no screenshot; recorded as owner-reported, not independently evidenced.
