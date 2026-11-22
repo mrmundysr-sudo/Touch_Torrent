@@ -74,3 +74,11 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 ## 2026-11-22 11:48-11:58 — Wifi-only policy confirmed; smb_nes_4 downloaded nothing (slice 11, `Touch-Torrent-debug-28`)
 - Log: 11:48:46 `network: mobile data, mobile data allowed=false, transfers allowed=false`; 11:51:27 `network policy: session paused (network not allowed)`; 11:52:06 owner allowed mobile data -> `network policy: session resumed`. So wifi-only default, the pause and the toggle all worked on the phone.
 - Same log: `wanted=0` for smb_nes_4 (see KI-005). Owner also reported the file manager Import works (a file transferred into the folder appears in Files with a thumbnail) and that the torrent's files were not in the folder.
+
+## 2026-11-22 12:07-12:12 — Slice 12 (`Touch-Torrent-debug-31`, commit 87c79ed): smb_nes_4 downloads
+- Owner log + screenshot (12:12). Wifi-only: `network policy: session paused` at 12:07:56, `session resumed` at 12:08:16 after mobile data was allowed. Download: 851,320 B in 53 files, about 8 peers / 2 seeds, `down=904131B` (includes protocol overhead), `TORRENT_FINISHED` 12:08:19 then `state=seeding`.
+- Stop-on-complete: `seeding policy: stopped aa2a115e after completion` at 12:08:19; afterwards `paused=true`, `up=0B`, so no uploading after completion.
+- Files tab: folder `smb_nes_4` (53 items) and the owner's imported `IMG_8110.jpeg` (3.8 MB); storage line "Downloads use 4.7 MB".
+- Establishes: KI-005 fixed; wifi-only gate, stop-on-complete and the file manager listing of a real torrent folder work on the phone. Does not establish: file contents checked against the source beyond libtorrent's piece hashes; opening files from the folder.
+- Harmless log lines seen: `PEER_BLOCKED [port_filter]` for our own address with port 0; `PORTMAP_ERROR no router found` on mobile data.
+

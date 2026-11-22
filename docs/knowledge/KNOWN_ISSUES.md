@@ -29,8 +29,10 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - Options (none implemented, need owner decision): (a) in-app notice when DHT has 0 nodes after about 30 s ("this network seems to block UDP; try another network"); (b) a Wi-Fi/cellular choice; (c) fallback trackers for tracker-less torrents (third-party hosts, privacy and approval question); (d) saving DHT nodes between runs would not help while UDP is blocked.
 
 
-## KI-005 — A download can start with nothing selected (wanted=0), finishing instantly and downloading nothing (fixed in slice 12, awaiting device confirmation)
+## KI-005 — A download can start with nothing selected (wanted=0), finishing instantly and downloading nothing (fixed in slice 12; verified on device 2026-11-22 12:08)
 - Evidence (owner log 11:51-11:57, slice 11 build): `download() call, wanted=0`, then `ADD_TORRENT smb_nes_4`, `state=FINISHED`, `TORRENT_FINISHED`, `down=0B`; the Files tab showed no downloaded files. Pressing Resume only logged `resume ... complete=false` followed by `seeding policy: stopped` because a transfer with nothing wanted is already "finished". The same torrent (`aa2a115e`) was already `SEEDING` with `down=0B` in the 11:01 excerpt, so it probably never downloaded in that run either; my earlier reading that it had finished a real download was wrong.
 - Cause found in code: the file checklist (`selected`) was filled only when empty, so it carried over from the previously loaded torrent, and the download used only entries explicitly ticked while the screen showed unseen files as ticked. The exact sequence that produced wanted=0 on the owner's phone was not reconstructed.
 - Fix: checklist resets for each new torrent; a file counts as selected unless unticked; the engine refuses to start when the selected size is 0 and logs files/selected/wanted at add time.
 - This may also explain the very first report that smb_nes_4 "doesn't start, resume doesn't help"; not proven.
+- Device confirmation (owner log 12:07-12:12, `Touch-Torrent-debug-31`): `addTransfer aa2a115e name='smb_nes_4' files=53 selected=53 wanted=851320 total=851320`; downloaded in about 3 s once mobile data was allowed (12:08:16 resumed, 12:08:19 finished); Files tab shows folder `smb_nes_4` with 53 items.
+
