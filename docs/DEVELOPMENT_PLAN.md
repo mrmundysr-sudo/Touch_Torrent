@@ -29,6 +29,7 @@ Use a simple readable temporary interface.
 - [ ] Available-space checks and graceful storage errors.
 - [ ] Basic upload/download speed limits, Wi-Fi-only mode and seeding controls.
 - [ ] Open/share completed files.
+- [ ] Built-in file manager (DEC-008): browse the app's download folder; open, share, rename, delete; torrent-aware actions (delete file and torrent together, seeding state); copy or move a finished file out to Downloads or a user-picked folder; import a file in. No all-files storage permission. Optional later: document provider so other apps can pick our files.
 - [ ] Correct Android storage permissions and background-service behavior for supported versions.
 
 ### Acceptance

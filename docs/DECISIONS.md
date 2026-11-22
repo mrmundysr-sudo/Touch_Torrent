@@ -42,6 +42,12 @@
 - Decision: downloads run on wifi only by default, with a clear "allow mobile data" setting that shows a data-usage warning before it is turned on; a completed transfer stops uploading by default and seeds only when the user resumes it; an optional upload speed limit, off by default. A no-peers notice appears when the DHT finds no nodes for 30 s (network may block UDP, e.g. hotel wifi; KI-004).
 - Not decided: seeding ratio/time limits, per-transfer speed limits, download speed limit, mobile-data usage counter.
 
+## DEC-008 — Built-in file manager instead of depending on Touch File Manager
+- Status: Approved by owner (chat, 2026-11-22)
+- Decision: Touch Torrent gets its own file manager for downloads, covering torrent files as well as ordinary files, added to Phase 1 scope. It does not depend on or reuse the Touch File Manager repo.
+- Evidence: mrmundysr-sudo/Touch_File_Manager (read-only inspection, 1 commit 1a87c15) is a 196-line prototype, package `com.example.filemanager`, built on MANAGE_EXTERNAL_STORAGE (rejected in DEC-005), no file actions, and its README states Android blocks /Android/data even with that permission, which is where Touch Torrent downloads live. The central registry (Touch-Modules `registry/components.json`, commit 3f4e5ed) lists no components yet, so there was nothing to reuse.
+- Not decided: copy vs move defaults, document provider timing (see open questions).
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
