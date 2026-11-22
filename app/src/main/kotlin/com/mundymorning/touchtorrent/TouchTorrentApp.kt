@@ -16,7 +16,7 @@ class TouchTorrentApp : Application() {
                 "transfers=${t.size} " + t.joinToString { "${it.state} ${(it.progress * 100).toInt()}% peers=${it.peers}" }
             } else "engine=not started"
             Breadcrumbs.add(this@TouchTorrentApp, "hb native=${nativeMb}MB java=${javaMb}MB $engine")
-            handler.postDelayed(this, 5_000)
+            handler.postDelayed(this, 3_000)
         }
     }
 
@@ -24,6 +24,7 @@ class TouchTorrentApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         Breadcrumbs.add(this, "process start")
-        handler.postDelayed(heartbeat, 5_000)
+        EngineHolder.logger = { Breadcrumbs.add(this, it) }
+        handler.postDelayed(heartbeat, 3_000)
     }
 }

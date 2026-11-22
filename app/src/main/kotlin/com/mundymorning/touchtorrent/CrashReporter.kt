@@ -46,7 +46,7 @@ object CrashReporter {
             }
         }
         if (parts.isEmpty()) return null
-        val crumbs = Breadcrumbs.tail(context, 14)
+        val crumbs = Breadcrumbs.tail(context, 40)
         if (crumbs.isNotEmpty()) parts += "Recent events:\n" + crumbs.joinToString("\n")
         return parts.joinToString("\n\n")
     }

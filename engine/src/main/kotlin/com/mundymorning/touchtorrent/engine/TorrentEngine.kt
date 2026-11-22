@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.libtorrent4j.AlertListener
 import org.libtorrent4j.Priority
+import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.Sha1Hash
@@ -29,6 +31,22 @@ import java.io.File
 class TorrentEngine {
     private val session = SessionManager()
     private val lock = Any()
+    /** Optional diagnostic sink; the app wires this to its event log. */
+    @Volatile
+    var log: ((String) -> Unit)? = null
+
+    private var alertsLogged = 0
+    private val alertLogger = object : AlertListener {
+        override fun types(): IntArray? = null
+        override fun alert(alert: Alert<*>) {
+            val name = alert.type().toString()
+            if (name == "STATE_UPDATE" || name.startsWith("BLOCK") || name.startsWith("SESSION_STATS")) return
+            if (alertsLogged >= 150) return
+            alertsLogged++
+            log?.invoke("alert $name: ${alert.message().take(120)}")
+        }
+    }
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
     private val scope = CoroutineScope(
@@ -42,7 +60,12 @@ class TorrentEngine {
     val transfers: StateFlow<List<TransferSnapshot>> = _transfers
 
     fun start() = synchronized(lock) {
-        if (!session.isRunning) session.start()
+        if (!session.isRunning) {
+            log?.invoke("session start begin")
+            session.addListener(alertLogger)
+            session.start()
+            log?.invoke("session start done")
+        }
         if (pollJob == null) {
             pollJob = scope.launch {
                 while (isActive) {
@@ -110,7 +133,9 @@ class TorrentEngine {
             if (selectedFileIndexes == null || i in selectedFileIndexes) Priority.DEFAULT else Priority.IGNORE
         }
         synchronized(lock) { tracked.add(metadata.infoHash) }
+        log?.invoke("download() call, wanted=$wanted available=$available")
         session.download(info, saveDir, null, priorities, null, torrent_flags_t())
+        log?.invoke("download() returned")
     }
 
     fun pause(infoHash: String) = withHandle(infoHash) { h ->

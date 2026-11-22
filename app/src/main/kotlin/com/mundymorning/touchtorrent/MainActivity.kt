@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -92,7 +94,7 @@ class MainActivity : ComponentActivity() {
 
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
             Text("Touch Torrent (milestone 2, slice 3)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
@@ -154,8 +156,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Text("Transfers (saving to ${saveDir.path})")
-            LazyColumn {
-                items(transfers) { t ->
+            Column {
+                transfers.forEach { t ->
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text("${t.name}\n${t.state} ${(t.progress * 100).toInt()}%  down ${t.downloadRateBytesPerSec} B/s  up ${t.uploadRateBytesPerSec} B/s  peers ${t.peers} seeds ${t.seeds}")
                         t.errorMessage?.let { Text("Error: $it") }
