@@ -34,7 +34,7 @@
 
 ## DEC-006 — CI and verification model
 - Status: Assumed, owner to confirm
-- Decision: builds run on GitHub Actions via the shared Touch AutoBuild workflow (pilot-pinned hub SHA, unreviewed). Development branches use the `claude/` prefix so the caller triggers. The sandbox cannot compile Android or read Actions runs; results must be confirmed from live run data before any "builds" claim.
+- Decision: builds run on GitHub Actions via the shared Touch AutoBuild workflow (pinned to reviewed hub release v1.2.0, 9388963; an earlier pin to hub HEAD ee38c46 failed with 'workflow was not found' on run 44970062542, cause not established). Development branches use the `claude/` prefix so the caller triggers. The sandbox cannot compile Android or read Actions runs; results must be confirmed from live run data before any "builds" claim.
 - Note: onboarding this repo in the hub's `autobuild/projects.yml` is a change to another repository and has NOT been made; needs owner approval.
 
 ## Open questions

@@ -1,6 +1,5 @@
 # Touch AutoBuild caller (dev branches). Builds every claude/** push and manual dispatch; publishes nothing.
-# PILOT PIN: points at hub commit ee38c4636b553457b7922e7e06fea68cf9d1ceec, which has not been through the
-# hub's owner-reviewed release process (autobuild/VERSIONING.md). Replace with a reviewed, tagged SHA before merging to main.
+# Pinned to the hub's reviewed release v1.2.0 (autobuild/RELEASES.md). Bump only through a reviewed edit.
 name: AutoBuild (dev branches)
 
 on:
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    uses: mrmundysr-sudo/touch-development/.github/workflows/android-build.yml@ee38c4636b553457b7922e7e06fea68cf9d1ceec # hub HEAD 2026-11-21, unreviewed
+    uses: mrmundysr-sudo/touch-development/.github/workflows/android-build.yml@9388963cd9dab1c8871deb0b74b990c92acff739 # v1.2.0
     with:
       artifact_name: Touch-Torrent-debug-${{ github.run_number }}
       project_dir: "."
