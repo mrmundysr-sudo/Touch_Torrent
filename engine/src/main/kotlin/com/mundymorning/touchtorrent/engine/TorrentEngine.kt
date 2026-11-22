@@ -1,5 +1,6 @@
 package com.mundymorning.touchtorrent.engine
 
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,7 +29,12 @@ import java.io.File
 class TorrentEngine {
     private val session = SessionManager()
     private val lock = Any()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO +
+            CoroutineExceptionHandler { _, t -> _lastError.value = t.stackTraceToString().take(1500) },
+    )
     private var pollJob: Job? = null
     private val tracked = LinkedHashSet<String>()
 
@@ -135,8 +141,13 @@ class TorrentEngine {
         if (!session.isRunning) return
         val hashes = synchronized(lock) { tracked.toList() }
         _transfers.value = hashes.mapNotNull { hash ->
-            val handle = session.find(Sha1Hash.parseHex(hash))
-            if (handle == null || !handle.isValid) null else handle.status().toSnapshot(hash)
+            try {
+                val handle = session.find(Sha1Hash.parseHex(hash))
+                if (handle == null || !handle.isValid) null else handle.status().toSnapshot(hash)
+            } catch (t: Exception) {
+                _lastError.value = "status poll failed for $hash: " + t.stackTraceToString().take(1500)
+                null
+            }
         }
     }
 

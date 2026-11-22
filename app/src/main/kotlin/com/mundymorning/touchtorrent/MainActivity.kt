@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         var metadata by remember { mutableStateOf<TorrentMetadata?>(null) }
         val selected = remember { mutableStateMapOf<Int, Boolean>() }
         val transfers by engine.transfers.collectAsState()
+        val engineError by engine.lastError.collectAsState()
         val saveDir = File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent")
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -82,6 +83,12 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Text("Touch Torrent (milestone 2, slice 2)")
             Text("libtorrent: $version")
+            var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
+            crash?.let { c ->
+                Text("Previous run ended abnormally:\n$c")
+                Button(onClick = { CrashReporter.clear(this@MainActivity); crash = null }) { Text("Dismiss") }
+            }
+            engineError?.let { Text("Engine error: $it") }
             OutlinedTextField(
                 value = magnet,
                 onValueChange = { magnet = it },
