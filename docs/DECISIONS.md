@@ -27,6 +27,16 @@
 - Approved by: Matthew Mundy in this assignment.
 - Scope: Documentation/template setup only; no app implementation or release.
 
+## DEC-005 — Phase 1 technical defaults
+- Status: Approved by owner ("Approved", 2026-11-21) against the proposal in docs/FEASIBILITY_AUDIT.md
+- Decision: package ID `com.mundymorning.touchtorrent`; minSdk 26; targetSdk 35 (raise after libtorrent4j 16 KB page-size support is verified); default storage in app-specific external dir with a documented copy-based flow for user-picked SAF folders; no all-files access; foreground service (`dataSync`) with a documented Android 15 time-limit plan; vendor TorrentSearch's search layer (MIT) into a separate module rather than depend on it.
+- Not approved/open: metadata and artwork sources (Phase 2), final visuals (Phase 3), distribution.
+
+## DEC-006 — CI and verification model
+- Status: Assumed, owner to confirm
+- Decision: builds run on GitHub Actions via the shared Touch AutoBuild workflow (pilot-pinned hub SHA, unreviewed). Development branches use the `claude/` prefix so the caller triggers. The sandbox cannot compile Android or read Actions runs; results must be confirmed from live run data before any "builds" claim.
+- Note: onboarding this repo in the hub's `autobuild/projects.yml` is a change to another repository and has NOT been made; needs owner approval.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
