@@ -14,7 +14,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.mundymorning.touchtorrent.files.FilesScreen
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +64,18 @@ class MainActivity : ComponentActivity() {
         val version = EngineInfo.libtorrentVersion()
         setContent {
             TouchTorrentTheme {
-                MetadataScreen(version)
+                var tab by rememberSaveable { mutableStateOf(0) }
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { tab = 0 }) { Text(if (tab == 0) "● Transfers" else "Transfers") }
+                        Button(onClick = { tab = 1 }) { Text(if (tab == 1) "● Files" else "Files") }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        // Both screens stay composed so a fetched magnet or typed link survives switching tabs.
+                        Box(if (tab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp)) { MetadataScreen(version) }
+                        if (tab == 1) FilesScreen(File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent"), engine)
+                    }
+                }
             }
         }
     }
@@ -103,7 +121,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 10: quieter log)")
+            Text("Touch Torrent (milestone 2, slice 11: file manager)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
