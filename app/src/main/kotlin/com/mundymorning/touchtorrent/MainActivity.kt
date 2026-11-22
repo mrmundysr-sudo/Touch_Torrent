@@ -44,12 +44,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Breadcrumbs.add(this, "activity create")
         val version = EngineInfo.libtorrentVersion()
         setContent {
             TouchTorrentTheme {
                 MetadataScreen(version)
             }
         }
+    }
+
+    override fun onStop() {
+        Breadcrumbs.add(this, "activity stop")
+        super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Breadcrumbs.add(this, "activity start")
     }
 
     @androidx.compose.runtime.Composable
@@ -123,6 +134,7 @@ class MainActivity : ComponentActivity() {
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         engine.addTransfer(m, saveDir, selected.filterValues { it }.keys)
+                        Breadcrumbs.add(this@MainActivity, "transfer added ${m.infoHash.take(8)}")
                         ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, TorrentService::class.java))
                         status = "Started: ${m.name}"
                     } catch (e: InsufficientSpaceException) {

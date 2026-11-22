@@ -37,17 +37,23 @@ object CrashReporter {
                     .filter { it.reason != ApplicationExitInfo.REASON_USER_REQUESTED && it.reason != ApplicationExitInfo.REASON_EXIT_SELF }
                     .take(2)
                 for (info in abnormal) {
-                    parts += "Previous process exit: reason=${reasonName(info.reason)} status=${info.status} " +
-                        "description=${info.description}"
+                    val ageSec = (System.currentTimeMillis() - info.timestamp) / 1000
+                    parts += "Previous process exit ${ageSec}s ago: reason=${reasonName(info.reason)} status=${info.status} " +
+                        "importance=${info.importance} (100=foreground, 125=foreground service, 400+=background) " +
+                        "rss=${info.rss / 1024}MB pss=${info.pss / 1024}MB description=${info.description}"
                 }
             } catch (_: Throwable) {
             }
         }
-        return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
+        if (parts.isEmpty()) return null
+        val crumbs = Breadcrumbs.tail(context, 14)
+        if (crumbs.isNotEmpty()) parts += "Recent events:\n" + crumbs.joinToString("\n")
+        return parts.joinToString("\n\n")
     }
 
     fun clear(context: Context) {
         file(context).delete()
+        Breadcrumbs.clear(context)
     }
 
     private fun reasonName(reason: Int): String = when (reason) {

@@ -34,6 +34,7 @@ class TorrentService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
+        Breadcrumbs.add(this, "service start action=${intent?.action}")
         val initial = buildNotification(emptyList())
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -71,12 +72,14 @@ class TorrentService : Service() {
 
     /** Android 15+ limits dataSync foreground services; when the limit hits, pause and stop cleanly. */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        Breadcrumbs.add(this, "service timeout")
         engine.pauseAll()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        Breadcrumbs.add(this, "service destroy")
         observer?.cancel()
         scope.cancel()
         super.onDestroy()
