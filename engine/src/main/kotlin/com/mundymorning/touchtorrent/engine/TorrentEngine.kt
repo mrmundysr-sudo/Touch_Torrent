@@ -123,6 +123,10 @@ class TorrentEngine {
         h.resume()
     }
 
+    fun pauseAll() = synchronized(lock) { tracked.toList() }.forEach { pause(it) }
+
+    fun resumeAll() = synchronized(lock) { tracked.toList() }.forEach { resume(it) }
+
     /** Removes the transfer from the session; downloaded files stay unless [deleteFiles] is true. */
     fun remove(infoHash: String, deleteFiles: Boolean) {
         val handle = session.find(Sha1Hash.parseHex(infoHash)) ?: return

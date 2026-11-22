@@ -1,6 +1,11 @@
 package com.mundymorning.touchtorrent
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mundymorning.touchtorrent.engine.EngineInfo
-import com.mundymorning.touchtorrent.engine.TorrentEngine
 import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
 import java.io.File
@@ -36,7 +40,7 @@ import kotlinx.coroutines.launch
 
 /** Temporary developer screen for verifying metadata retrieval on a device. Replaced by real screens later. */
 class MainActivity : ComponentActivity() {
-    private val engine = TorrentEngine()
+    private val engine = EngineHolder.engine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +50,6 @@ class MainActivity : ComponentActivity() {
                 MetadataScreen(version)
             }
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        if (isFinishing) engine.stop()
     }
 
     @androidx.compose.runtime.Composable
@@ -80,8 +79,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
         Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 2)")
+            Text("Touch Torrent (milestone 2, slice 3)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -115,7 +116,14 @@ class MainActivity : ComponentActivity() {
                 Text("${m.name}\n${m.infoHash}\n${m.files.size} files, ${m.totalSizeBytes} bytes")
                 Button(onClick = {
                     try {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                         engine.addTransfer(m, saveDir, selected.filterValues { it }.keys)
+                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, TorrentService::class.java))
                         status = "Started: ${m.name}"
                     } catch (e: InsufficientSpaceException) {
                         status = "Not enough free space (need ${e.neededBytes} B, have ${e.availableBytes} B)."
