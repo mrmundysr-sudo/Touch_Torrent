@@ -36,5 +36,6 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - 22:35:00 run (same settings): first peer connections 22:35:06, log ends 22:35:08.
 - 2026-11-22 09:56-09:57 run (owner: "It worked that time", pause and resume worked): `state=DOWNLOADING paused=false conn=198 peers=190 seeds=184`, `down` 2,210,157,241 B at 09:56:51 to 2,498,773,508 B at 09:57:06 (about 19 MB/s), `err=none`, no process restart in the excerpt. Both uTP and TCP connections present, so TCP-only and max-8 were off.
 - Establishes: the app survives about 200 simultaneous connections and multi-GB downloading with pause/resume on this phone in that configuration; TCP-only/8-connections with mmap does not prevent the kill.
-- Does not establish: which setting made the difference (inferred posix; the excerpt lacks the `diskIo=` line), download completion, file integrity, other devices or networks.
+- Owner screenshot 09:59 (slice 5 build, `Touch-Torrent-debug-17`): header "Disk I/O active this run: posix", Posix ticked, TCP only and Max 8 connections unticked. Together with the log this identifies posix disk I/O with default network settings as the working configuration.
+- Does not establish: that mmap is the only trigger (one successful posix run so far), download completion, file integrity, other devices or networks.
 
