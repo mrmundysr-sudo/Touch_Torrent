@@ -1,6 +1,6 @@
 # Work Report — 2026-11-22 — Built-in file manager (slice 11)
 
-**Status:** CI build passed; awaiting device testing and owner review
+**Status:** CI build passed; owner reported "Everything works" on device (summary level, no breakdown); awaiting owner review
 **Repository / branch / commit:** mrmundysr-sudo/Touch_Torrent, `claude/phase1-foundation`, dd55508. Not merged to main.
 **Scope authorized by owner:** DEC-008 (chat, 2026-11-22): file manager inside Touch Torrent with all features at once.
 **Related issue / PR:** none.
@@ -16,7 +16,7 @@
 | Test | Environment | Result | Evidence |
 |---|---|---|---|
 | CI build + APK | GitHub Actions | Success | run 45045487026 |
-| Any feature on a device | Galaxy S26 Ultra | NOT RUN | none |
+| Features on a device | Galaxy S26 Ultra | Owner-reported "Everything works" (11:56), no per-feature detail | owner chat message |
 
 ## Problems and fixes
 - None found by CI. Untested assumptions: MediaStore save to Downloads, picker copy, document provider visibility in the system picker, FileProvider open/share.

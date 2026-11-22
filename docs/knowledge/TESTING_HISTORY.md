@@ -66,3 +66,7 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Built: Transfers/Files tabs; Files screen with breadcrumbs, search (with subfolders), sort (name/date/size/type, asc/desc), hidden toggle, image thumbnails, multi-select, open, share, rename, delete, new folder, copy/cut/paste, compress/extract zip, import files, copy/move to public Downloads (MediaStore), copy/move to a picked folder (system picker), progress + cancel, details, storage summary, torrent-aware warnings (remove torrent and continue), FileProvider, document provider so other apps can pick the downloads.
 - CI compiled and produced the APK. Nothing here has run on a device: every feature is untested until the owner tries it.
 - Known gaps: no grid view, no in-app image/video viewer (uses other apps), no undo, empty folders are not copied to Downloads, the document provider does not notify the torrent engine of deletes or renames.
+
+## 2026-11-22 11:56 — Slice 11 file manager: owner device report (`Touch-Torrent-debug-28`)
+- Owner message: "Everything works". Owner-reported on the Galaxy S26 Ultra; no per-feature breakdown, screenshots or logs were provided, so which features were exercised is not recorded.
+- Treat the file manager as device-checked by the owner at a summary level only. Specific risks (save to Downloads, copy to a picked folder, document provider in the system picker, torrent guards) are not individually confirmed.
