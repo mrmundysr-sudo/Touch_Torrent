@@ -54,3 +54,10 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Self-test at 10:41 (wifi up): DNS ok, TCP ok, UDP DHT pings 5 sent, 0 replies. At 10:42 (cellular only): 9 pings, replies from 4 routers over IPv4 and IPv6. See KI-004.
 - Establishes: on this wifi, outbound UDP to the DHT routers is not answered, independent of libtorrent. Does not establish why (router/ISP rule), or that no UDP works.
 
+
+## 2026-11-22 11:01-11:04 — Slice 9 (`Touch-Torrent-debug-25`, commit 73e9937) owner log excerpt (mobile data)
+- Excerpt only (a 300-line log was filled by DHT chatter in about 2 minutes, so earlier events had scrolled out). Torrent `aa2a115e` (not the Ubuntu ISO), `state=SEEDING paused=false` throughout, `dhtNodes` 223-238, `down` this session under 5 KB. Peers: own mobile IPv6 address seen ("connected to ourselves"), so the phone was on mobile data and DHT worked there.
+- Log shows `limits applied ... uploadLimit=0`, then `8000 B/s`, then `80000 B/s` at 11:02:22-28: the upload-limit field applies immediately.
+- Most peers disconnected as "upload to upload connection" (both sides seeding), so no upload traffic occurred and the limit's effect on speed is NOT verified.
+- Not established: whether stop-on-complete paused the torrent when it finished (that part of the log is gone), whether wifi-only held transfers at the hotel, the "waiting for wifi" text. The torrent being unpaused is consistent with the owner having tapped Resume (which means "seed this one"), but that is an assumption.
+- Follow-up slice 10: DHT chatter removed from the log, log is append-only and keeps 600 lines, status line gains `up` and `upRate`, a `resume ... keepSeeding=` line is logged.

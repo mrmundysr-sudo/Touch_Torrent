@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 9: seeding, wifi-only, upload limit)")
+            Text("Touch Torrent (milestone 2, slice 10: quieter log)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -303,7 +303,7 @@ class MainActivity : ComponentActivity() {
             Row {
                 Button(onClick = {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("Touch Torrent engine log", EventLog.tail(this@MainActivity, 300).joinToString("\n")))
+                    cm.setPrimaryClip(ClipData.newPlainText("Touch Torrent engine log", EventLog.tail(this@MainActivity, 600).joinToString("\n")))
                 }) { Text("Copy log") }
                 Button(onClick = { EventLog.clear(this@MainActivity); eventText = "" }) { Text("Clear log") }
             }

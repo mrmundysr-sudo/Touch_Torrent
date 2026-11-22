@@ -45,7 +45,11 @@ class TorrentEngine(
     @Volatile
     var log: ((String) -> Unit)? = null
 
-    private val noisyAlerts = setOf("STATE_UPDATE", "PIECE_FINISHED", "FILE_COMPLETED", "DHT_STATS", "DHT_LOG")
+    private val noisyAlerts = setOf(
+        "STATE_UPDATE", "PIECE_FINISHED", "FILE_COMPLETED", "DHT_STATS", "DHT_LOG",
+        // DHT chatter floods the log once the DHT works; dhtNodes in the status line shows its health.
+        "DHT_OUTGOING_GET_PEERS", "DHT_GET_PEERS", "DHT_REPLY", "DHT_ANNOUNCE",
+    )
     private val alertLogger = object : AlertListener {
         override fun types(): IntArray? = null
         override fun alert(alert: Alert<*>) {
@@ -236,7 +240,9 @@ class TorrentEngine(
 
     /** Resuming a completed transfer is the user choosing to seed it, so the stop-on-complete rule leaves it alone. */
     fun resume(infoHash: String) {
-        if (isComplete(infoHash)) keepSeeding.add(infoHash)
+        val complete = isComplete(infoHash)
+        if (complete) keepSeeding.add(infoHash)
+        log?.invoke("resume ${infoHash.take(8)} complete=$complete keepSeeding=${infoHash in keepSeeding}")
         withHandle(infoHash) { h ->
             h.setFlags(TorrentFlags.AUTO_MANAGED)
             h.resume()
@@ -355,7 +361,7 @@ class TorrentEngine(
             "listPeers=${s.listPeers()} listSeeds=${s.listSeeds()} candidates=${s.connectCandidates()} " +
             "trackerAnn=${s.announcingToTrackers()} dhtAnn=${s.announcingToDht()} " +
             "tracker='${s.currentTracker()}' dhtRunning=${session.isDhtRunning} dhtNodes=$dhtNodes " +
-            "down=${s.totalDownload()}B err=${if (err.isError) err.message else "none"}"
+            "down=${s.totalDownload()}B up=${s.totalPayloadUpload()}B upRate=${s.uploadPayloadRate()}B/s err=${if (err.isError) err.message else "none"}"
         if (lastStatusLine[hash] == line) return
         lastStatusLine[hash] = line
         lastStatusLogMs = now
