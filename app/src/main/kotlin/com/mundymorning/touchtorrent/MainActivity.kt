@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 6: posix default)")
+            Text("Touch Torrent (milestone 2, slice 7: network self-test)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -214,6 +214,23 @@ class MainActivity : ComponentActivity() {
                     delay(2_000)
                 }
             }
+            var probeText by remember { mutableStateOf("") }
+            var probing by remember { mutableStateOf(false) }
+            Button(enabled = !probing, onClick = {
+                scope.launch {
+                    probing = true
+                    probeText = "Running network self-test (about 10 s)..."
+                    val lines = try {
+                        NetworkProbe.run()
+                    } catch (t: Throwable) {
+                        listOf("self-test crashed: ${t.javaClass.simpleName} ${t.message}")
+                    }
+                    lines.forEach { EventLog.add(this@MainActivity, "probe $it") }
+                    probeText = lines.joinToString("\n")
+                    probing = false
+                }
+            }) { Text("Network self-test") }
+            if (probeText.isNotEmpty()) Text(probeText)
             Text("Engine log (last 60 lines, refreshes every 2 s)")
             Row {
                 Button(onClick = {
