@@ -22,3 +22,9 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 ## KI-003 — Completed transfers keep seeding indefinitely, including on cellular (open, expected until seeding controls exist)
 - Observed: after completion the log shows `state=SEEDING` with about 87 connections; the foreground service stays alive while any transfer exists. Seeding limits, Wi-Fi-only and stop-on-complete are on the unbuilt Phase 1 list.
 
+## KI-004 — No peers on the owner's wifi: UDP to the DHT routers gets no replies (cause is the network path; app workaround not yet built)
+- Evidence (owner log, slice 7 build `Touch-Torrent-debug-22`, 2026-11-22): on wifi (`wlan0` 172.18.128.14, IPv4 only; cellular `rmnet_data8` also up) a plain Java UDP socket, independent of libtorrent, sent DHT pings to 5 router addresses and got NO replies in 5 s, while DNS and a TCP connection to github.com:443 worked. With wifi off (cellular only) the same probe got replies from 3 of 4 routers within 74-219 ms over both IPv4 and IPv6.
+- Same-day libtorrent logs on wifi (10:27, 10:30): DHT bootstrap "complete" with `dhtNodes=0`, no replies, 0 peers for minutes. The Ubuntu torrent has no tracker (`tracker=''`), so DHT is its only peer source.
+- Not established: whether the router blocks UDP generally or only these ports/P2P (not tested), and whether every earlier 0-peer run (21:59, 22:01, 22:10 on cellular per the owner's notes) had the same cause; those runs predate the probe.
+- Options (none implemented, need owner decision): (a) in-app notice when DHT has 0 nodes after about 30 s ("this network seems to block UDP; try another network"); (b) a Wi-Fi/cellular choice; (c) fallback trackers for tracker-less torrents (third-party hosts, privacy and approval question); (d) saving DHT nodes between runs would not help while UDP is blocked.
+

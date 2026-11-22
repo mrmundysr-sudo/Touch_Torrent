@@ -49,3 +49,8 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Owner message 10:15: "It survived pause and start too" (pause then resume during the slice 6 download, app did not die). Owner-reported; the only related screenshot is the 10:10 notification, which is consistent with a pause/resume moment (see KI-002) but does not prove it.
 - Does not establish: the file's SHA-256 against Ubuntu's published value (not checked); behavior on Wi-Fi, other devices or after a process restart (no persistence yet); that tapping the notification buttons works (buttons seen, taps not confirmed); battery/thermal behavior.
 
+## 2026-11-22 10:27-10:42 — Wifi shows 0 peers; network self-test (slice 7, `Touch-Torrent-debug-22`, commit e15dcd4, CI run 45039272489)
+- Owner logs 10:27 and 10:30 (wifi): DHT bootstrap complete at +15 s with `dhtNodes=0`, no replies, 0 peers through at least 10:34.
+- Self-test at 10:41 (wifi up): DNS ok, TCP ok, UDP DHT pings 5 sent, 0 replies. At 10:42 (cellular only): 9 pings, replies from 4 routers over IPv4 and IPv6. See KI-004.
+- Establishes: on this wifi, outbound UDP to the DHT routers is not answered, independent of libtorrent. Does not establish why (router/ISP rule), or that no UDP works.
+
