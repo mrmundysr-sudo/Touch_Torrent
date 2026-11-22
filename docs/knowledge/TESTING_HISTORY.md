@@ -15,3 +15,10 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Commit 639ad07fa0f8f6351bc65cb08007cbade2e332c9; CI run 44973645481 success (compile/package only).
 - Device (Galaxy S26 Ultra, Android 17): opening a lawful ubuntu-26.04.1-desktop-amd64.iso .torrent file listed 1 file, 6482409472 bytes, info hash 5b1e0d98…974b39f (screenshot supplied).
 - Owner reported "They work" for the other checks (magnet fetch, airplane mode) with no screenshot; recorded as owner-reported, not independently evidenced.
+
+## 2026-11-21 — Download start (build labelled milestone 2, slice 3)
+- Commit/branch: believed to be 9c1d97e on claude/phase1-foundation (CI run 44977765063, artifact `Touch-Torrent-debug-15`); the owner did not state which APK was installed.
+- Device (Galaxy S26 Ultra, Android 17), screenshots 21:59 and 22:01 local: Ubuntu ISO and the `smb_nes_4` archive.org item both reach "Started" and show `DOWNLOADING 0%`, 0 B/s, 0 peers, 0 seeds. Owner reports neither starts downloading and Resume does not help.
+- Establishes: the add flow runs and the transfer is listed; the process stayed alive long enough to take the screenshots.
+- Does not establish: any data transferred, the cause of 0 peers, or whether the earlier crash is fixed. Event log was not visible, so no cause can be stated yet.
+

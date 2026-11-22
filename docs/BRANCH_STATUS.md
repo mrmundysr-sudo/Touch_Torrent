@@ -4,9 +4,9 @@
 
 ## Current handoff (fill with verified facts)
 - Default branch: `main` (verified at initialization)
-- Active development branch: `claude/phase1-foundation` (milestone 1 verified at 56a8373)
+- Active development branch: `claude/phase1-foundation` (verified 2026-11-22 UTC: remote head 9c1d97e before slice 4; branch is 16 ahead / 0 behind `main`; `dev/phase1-foundation` 8ec2585 is docs-only and behind this branch)
 - Latest verified APK branch / commit: **Not established**
-- Latest successful GitHub Actions run / artifact: run 44972445829 / `Touch-Torrent-debug-5` (commit 56a8373)
+- Latest successful GitHub Actions run / artifact: see the slice 4 entry in `docs/knowledge/TESTING_HISTORY.md` once its CI run is verified; last verified before that: run 44977765063 / `Touch-Torrent-debug-15` (commit 9c1d97e)
 - Open PRs and their base/head: **Check GitHub**
 - Recommended starting ref for next task: **Determine after verification**
 - Current approved task: **See docs/DEVELOPMENT_PLAN.md and owner instructions**

@@ -1,6 +1,9 @@
 package com.mundymorning.touchtorrent
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +42,7 @@ import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
 import java.io.File
 import com.mundymorning.touchtorrent.ui.theme.TouchTorrentTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Temporary developer screen for verifying metadata retrieval on a device. Replaced by real screens later. */
@@ -95,7 +100,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 3)")
+            Text("Touch Torrent (milestone 2, slice 4: diagnostics)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -172,6 +177,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            var eventText by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    eventText = EventLog.tail(this@MainActivity, 60).joinToString("\n")
+                    delay(2_000)
+                }
+            }
+            Text("Engine log (last 60 lines, refreshes every 2 s)")
+            Row {
+                Button(onClick = {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Touch Torrent engine log", EventLog.tail(this@MainActivity, 300).joinToString("\n")))
+                }) { Text("Copy log") }
+                Button(onClick = { EventLog.clear(this@MainActivity); eventText = "" }) { Text("Clear log") }
+            }
+            Text(eventText.ifEmpty { "(no engine events yet)" })
         }
     }
 }

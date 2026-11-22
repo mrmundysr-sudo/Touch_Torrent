@@ -24,7 +24,7 @@ class TouchTorrentApp : Application() {
         super.onCreate()
         CrashReporter.install(this)
         Breadcrumbs.add(this, "process start")
-        EngineHolder.logger = { Breadcrumbs.add(this, it) }
+        EngineHolder.logger = { EventLog.add(this, it) }
         handler.postDelayed(heartbeat, 3_000)
     }
 }

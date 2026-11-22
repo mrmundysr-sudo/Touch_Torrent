@@ -35,17 +35,20 @@ class TorrentEngine {
     @Volatile
     var log: ((String) -> Unit)? = null
 
-    private var alertsLogged = 0
+    private val noisyAlerts = setOf("STATE_UPDATE", "PIECE_FINISHED", "FILE_COMPLETED", "DHT_STATS", "DHT_LOG")
     private val alertLogger = object : AlertListener {
         override fun types(): IntArray? = null
         override fun alert(alert: Alert<*>) {
             val name = alert.type().toString()
-            if (name == "STATE_UPDATE" || name.startsWith("BLOCK") || name.startsWith("SESSION_STATS")) return
-            if (alertsLogged >= 150) return
-            alertsLogged++
-            log?.invoke("alert $name: ${alert.message().take(120)}")
+            if (name in noisyAlerts || name.startsWith("BLOCK") || name.startsWith("SESSION_STATS")) return
+            log?.invoke("alert $name: ${alert.message().take(160)}")
         }
     }
+
+    /** Last status line logged per torrent, so the log only records changes. */
+    private val statusLock = Any()
+    private val lastStatusLine = HashMap<String, String>()
+    private var lastStatusLogMs = 0L
 
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
@@ -172,12 +175,40 @@ class TorrentEngine {
         _transfers.value = hashes.mapNotNull { hash ->
             try {
                 val handle = session.find(Sha1Hash.parseHex(hash))
-                if (handle == null || !handle.isValid) null else handle.status().toSnapshot(hash)
+                if (handle == null || !handle.isValid) {
+                    null
+                } else {
+                    val status = handle.status()
+                    logStatusChange(hash, status)
+                    status.toSnapshot(hash)
+                }
             } catch (t: Exception) {
                 _lastError.value = "status poll failed for $hash: " + t.stackTraceToString().take(1500)
                 null
             }
         }
+    }
+
+    /**
+     * Diagnostic: logs a torrent's connectivity details when they change (at most every 5 s), so a transfer
+     * stuck at zero peers shows why (no DHT nodes, no tracker, paused, error...).
+     */
+    private fun logStatusChange(hash: String, s: TorrentStatus): Unit = synchronized(statusLock) {
+        val sink = log ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastStatusLogMs < 5_000) return
+        val dhtNodes = try { session.dhtNodes() } catch (_: Throwable) { -1L }
+        val err = s.errorCode()
+        val line = "status ${hash.take(8)} state=${s.state()} paused=${s.flags().and_(TorrentFlags.PAUSED).non_zero()} " +
+            "conn=${s.numConnections()} peers=${s.numPeers()} seeds=${s.numSeeds()} " +
+            "listPeers=${s.listPeers()} listSeeds=${s.listSeeds()} candidates=${s.connectCandidates()} " +
+            "trackerAnn=${s.announcingToTrackers()} dhtAnn=${s.announcingToDht()} " +
+            "tracker='${s.currentTracker()}' dhtRunning=${session.isDhtRunning} dhtNodes=$dhtNodes " +
+            "down=${s.totalDownload()}B err=${if (err.isError) err.message else "none"}"
+        if (lastStatusLine[hash] == line) return
+        lastStatusLine[hash] = line
+        lastStatusLogMs = now
+        sink(line)
     }
 
     private fun TorrentStatus.toSnapshot(hash: String): TransferSnapshot {
