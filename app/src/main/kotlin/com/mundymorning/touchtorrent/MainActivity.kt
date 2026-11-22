@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.mundymorning.touchtorrent.engine.EngineInfo
 import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
+import com.mundymorning.touchtorrent.engine.TransferState
 import java.io.File
 import com.mundymorning.touchtorrent.ui.theme.TouchTorrentTheme
 import kotlinx.coroutines.CoroutineScope
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 13: magnet start + saved transfers)")
+            Text("Touch Torrent (milestone 2, slice 14: waiting-for-wifi label)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -333,7 +334,8 @@ class MainActivity : ComponentActivity() {
             Column {
                 transfers.forEach { t ->
                     Column(Modifier.padding(vertical = 8.dp)) {
-                        Text("${t.name}\n${t.state} ${(t.progress * 100).toInt()}%  down ${t.downloadRateBytesPerSec} B/s  up ${t.uploadRateBytesPerSec} B/s  peers ${t.peers} seeds ${t.seeds}")
+                        val stateText = if (networkPaused && t.state != TransferState.FINISHED) "WAITING FOR WIFI (mobile data is off in settings)" else t.state.toString()
+                        Text("${t.name}\n$stateText ${(t.progress * 100).toInt()}%  down ${t.downloadRateBytesPerSec} B/s  up ${t.uploadRateBytesPerSec} B/s  peers ${t.peers} seeds ${t.seeds}")
                         t.errorMessage?.let { Text("Error: $it") }
                         Row {
                             Button(onClick = { engine.pause(t.infoHash) }) { Text("Pause") }

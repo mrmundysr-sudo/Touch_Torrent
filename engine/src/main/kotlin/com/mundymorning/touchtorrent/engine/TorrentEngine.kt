@@ -401,6 +401,7 @@ class TorrentEngine(
         timeoutSeconds: Int,
         tempDir: File,
     ): TorrentMetadata? = withContext(Dispatchers.IO) {
+        requireMagnet(magnetUri)
         start()
         tempDir.mkdirs()
         val bytes = session.fetchMagnet(magnetUri, timeoutSeconds, tempDir) ?: return@withContext null
@@ -462,6 +463,7 @@ class TorrentEngine(
      * @throws IllegalArgumentException if the link is invalid or already in the list
      */
     fun addMagnet(magnetUri: String, saveDir: File): String {
+        requireMagnet(magnetUri)
         start()
         if (!saveDir.isDirectory && !saveDir.mkdirs()) {
             throw StorageUnavailableException("Cannot create download folder: ${saveDir.path}")
@@ -477,6 +479,19 @@ class TorrentEngine(
         putSaved(SavedTransfer(hash, name, uri, saveDir.absolutePath, null, paused = false, keepSeeding = false))
         session.download(uri, saveDir, torrent_flags_t())
         return hash
+    }
+
+    /** Gives a plain-language error when the text is not a magnet link (e.g. a web address was pasted). */
+    private fun requireMagnet(text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) throw IllegalArgumentException("Paste a magnet link first.")
+        if (!t.startsWith("magnet:", ignoreCase = true)) {
+            val what = if (t.startsWith("http://", true) || t.startsWith("https://", true)) "a web address" else "not a magnet link"
+            throw IllegalArgumentException(
+                "That is $what, not a magnet link. A magnet link starts with \"magnet:?xt=urn:btih:\". " +
+                    "If you have a .torrent file instead, use \"Open .torrent file\".",
+            )
+        }
     }
 
     fun pause(infoHash: String) {
