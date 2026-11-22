@@ -210,10 +210,45 @@ class TorrentEngine(
         publish()
     }
 
+    private val noticeLock = Any()
+    private var noPeersSinceMs = 0L
+    private val _networkNotice = MutableStateFlow<String?>(null)
+
+    /**
+     * Non-null when a transfer has had no peers and the DHT has found no nodes for 30 s. That usually means the
+     * network drops UDP (hotel, guest or some corporate wifi), though it can also mean no connection at all.
+     */
+    val networkNotice: StateFlow<String?> = _networkNotice
+
+    private fun updateNetworkNotice(snaps: List<TransferSnapshot>): Unit = synchronized(noticeLock) {
+        val waiting = snaps.any {
+            (it.state == TransferState.DOWNLOADING || it.state == TransferState.FETCHING_METADATA) && it.peers == 0
+        }
+        val nodes = if (waiting) {
+            try { session.dhtNodes() } catch (_: Throwable) { -1L }
+        } else {
+            -1L
+        }
+        if (!(waiting && nodes == 0L)) {
+            noPeersSinceMs = 0L
+            _networkNotice.value = null
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (noPeersSinceMs == 0L) noPeersSinceMs = now
+        if (now - noPeersSinceMs >= 30_000L && _networkNotice.value == null) {
+            log?.invoke("notice: no peers and no DHT nodes for 30 s (network may block UDP)")
+            _networkNotice.value =
+                "No peers found after 30 s and the DHT cannot reach any nodes. This network may be blocking " +
+                    "UDP (common on hotel, guest and some work wifi), or you may be offline. " +
+                    "Try mobile data or another network."
+        }
+    }
+
     private fun publish() {
         if (!session.isRunning) return
         val hashes = synchronized(lock) { tracked.toList() }
-        _transfers.value = hashes.mapNotNull { hash ->
+        val snaps = hashes.mapNotNull { hash ->
             try {
                 val handle = session.find(Sha1Hash.parseHex(hash))
                 if (handle == null || !handle.isValid) {
@@ -228,6 +263,8 @@ class TorrentEngine(
                 null
             }
         }
+        updateNetworkNotice(snaps)
+        _transfers.value = snaps
     }
 
     /**

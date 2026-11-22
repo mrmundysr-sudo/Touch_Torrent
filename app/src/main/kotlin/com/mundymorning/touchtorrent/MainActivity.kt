@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         val selected = remember { mutableStateMapOf<Int, Boolean>() }
         val transfers by engine.transfers.collectAsState()
         val engineError by engine.lastError.collectAsState()
+        val networkNotice by engine.networkNotice.collectAsState()
         val saveDir = File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent")
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 7: network self-test)")
+            Text("Touch Torrent (milestone 2, slice 8: no-peers notice)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -190,6 +191,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            networkNotice?.let { Text("Network notice: $it") }
             Text("Transfers (saving to ${saveDir.path})")
             Column {
                 transfers.forEach { t ->
