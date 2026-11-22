@@ -10,7 +10,7 @@ object EngineHolder {
 
     /** Diagnostic switches, loaded from preferences by the Application before the engine is first used. */
     @Volatile
-    var posixDiskIo = false
+    var posixDiskIo = true
 
     @Volatile
     var tcpOnly = false

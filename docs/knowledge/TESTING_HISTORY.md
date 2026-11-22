@@ -29,3 +29,12 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Establishes: the network path and DHT work; the engine log panel and crash banner work on device; the death correlates with first peer connections.
 - Does not establish: the cause of the kill, or any data transferred.
 
+## 2026-11-21 to 22 — Slice 5 crash isolation (`Touch-Torrent-debug-17`, commit 4960f67, CI run 44980083787)
+- Device: Galaxy S26 Ultra, Android 17, cellular for the evening runs; Ubuntu 26.04.1 ISO.
+- 22:32 run (excerpt; settings not visible, uTP in use): peers connected 22:32:35-38, log ends 22:32:39.
+- 22:33:55 run (`diskIo=mmap tcpOnly=true maxConnections=8`): at 22:34:01 `conn=7 peers=5 seeds=2 down=606B`; log ends 22:34:03; a new session started 22:35:00, so the process ended in between.
+- 22:35:00 run (same settings): first peer connections 22:35:06, log ends 22:35:08.
+- 2026-11-22 09:56-09:57 run (owner: "It worked that time", pause and resume worked): `state=DOWNLOADING paused=false conn=198 peers=190 seeds=184`, `down` 2,210,157,241 B at 09:56:51 to 2,498,773,508 B at 09:57:06 (about 19 MB/s), `err=none`, no process restart in the excerpt. Both uTP and TCP connections present, so TCP-only and max-8 were off.
+- Establishes: the app survives about 200 simultaneous connections and multi-GB downloading with pause/resume on this phone in that configuration; TCP-only/8-connections with mmap does not prevent the kill.
+- Does not establish: which setting made the difference (inferred posix; the excerpt lacks the `diskIo=` line), download completion, file integrity, other devices or networks.
+

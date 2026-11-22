@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 5: crash isolation)")
+            Text("Touch Torrent (milestone 2, slice 6: posix default)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
             }
             engineError?.let { Text("Engine error: $it") }
             val testPrefs = remember { getSharedPreferences(TouchTorrentApp.TEST_PREFS, Context.MODE_PRIVATE) }
-            var posix by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_POSIX, false)) }
+            var posix by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_POSIX, true)) }
             var tcpOnly by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_TCP_ONLY, false)) }
             var max8 by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_MAX8, false)) }
             Text("Test switches (for isolating the crash). Disk I/O active this run: ${if (engine.usePosixDiskIo) "posix" else "memory-mapped"}")
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                     posix = it
                     testPrefs.edit().putBoolean(TouchTorrentApp.PREF_POSIX, it).apply()
                 })
-                Text("Posix disk I/O (swipe the app away and reopen to apply)")
+                Text("Posix disk I/O (default; untick = memory-mapped, which crashed on this phone; swipe the app away and reopen to apply)")
             }
             Row {
                 Checkbox(checked = tcpOnly, onCheckedChange = {

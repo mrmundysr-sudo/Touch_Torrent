@@ -32,8 +32,12 @@ import java.io.File
  * Persistence and background service are separate slices.
  */
 class TorrentEngine(
-    /** Use the portable posix disk back-end instead of memory-mapped files (diagnostic switch; fixed per session). */
-    val usePosixDiskIo: Boolean = false,
+    /**
+     * Use the portable posix disk back-end instead of memory-mapped files; fixed per session.
+     * Default is posix: on the owner's Galaxy S26 Ultra (Android 17) the memory-mapped default got the process
+     * killed within seconds of the first peer activity (KI-001), while posix completed a multi-GB run.
+     */
+    val usePosixDiskIo: Boolean = true,
 ) {
     private val session = SessionManager()
     private val lock = Any()

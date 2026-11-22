@@ -26,7 +26,7 @@ class TouchTorrentApp : Application() {
         Breadcrumbs.add(this, "process start")
         EngineHolder.logger = { EventLog.add(this, it) }
         val prefs = getSharedPreferences(TEST_PREFS, MODE_PRIVATE)
-        EngineHolder.posixDiskIo = prefs.getBoolean(PREF_POSIX, false)
+        EngineHolder.posixDiskIo = prefs.getBoolean(PREF_POSIX, true)
         EngineHolder.tcpOnly = prefs.getBoolean(PREF_TCP_ONLY, false)
         EngineHolder.maxConnections = if (prefs.getBoolean(PREF_MAX8, false)) 8 else 0
         handler.postDelayed(heartbeat, 3_000)
