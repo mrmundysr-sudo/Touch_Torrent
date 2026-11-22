@@ -46,5 +46,6 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - App at 10:13: `DOWNLOADING 92% down 26567119 B/s peers 198 seeds 191`.
 - Log: 10:14:16 `state=SEEDING conn=87 ... down=4327103890B err=none` (the `down` value is libtorrent's session counter), then normal peer churn ("upload to upload connection" disconnects are two seeds meeting).
 - Establishes: a complete multi-GB download on this phone with the default build, no crash, foreground service and progress notification working while the app was backgrounded, Pause all/Resume all buttons present. libtorrent reports SEEDING, which means every piece was verified against the torrent's hashes.
+- Owner message 10:15: "It survived pause and start too" (pause then resume during the slice 6 download, app did not die). Owner-reported; the only related screenshot is the 10:10 notification, which is consistent with a pause/resume moment (see KI-002) but does not prove it.
 - Does not establish: the file's SHA-256 against Ubuntu's published value (not checked); behavior on Wi-Fi, other devices or after a process restart (no persistence yet); that tapping the notification buttons works (buttons seen, taps not confirmed); battery/thermal behavior.
 

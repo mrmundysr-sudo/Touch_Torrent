@@ -17,7 +17,7 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - Device confirmation (2026-11-22 10:09-10:14, build slice 6, APK `Touch-Torrent-debug-19` assumed; the header on screen read "slice 6: posix default"): a full Ubuntu ISO download ran to `state=SEEDING` with posix as the default and no switches touched, at 12-26 MB/s, about 198 connections, with the app in the background and the notification updating. Root cause of the mmap-related kill is still unexplained, so mmap must stay off on this phone; not tested on other devices.
 
 ## KI-002 — Notification said "0 active" while showing 12.5 MB/s (open, minor, unexplained)
-- Observed once (owner screenshot 10:10, slice 6 build): "1 transfer(s), 0 active - down 12.5 MB/s". "Active" counts DOWNLOADING, CHECKING and FETCHING_METADATA only. Possibly captured right after a Pause all / Resume all (the owner was exercising the actions) with a stale rate; not confirmed. Re-check when the notification is reworked.
+- Observed once (owner screenshot 10:10, slice 6 build): "1 transfer(s), 0 active - down 12.5 MB/s". "Active" counts DOWNLOADING, CHECKING and FETCHING_METADATA only. The owner later said pause and resume worked during that run (10:15), so this was most likely captured mid pause/resume with a stale rate; not confirmed. Re-check when the notification is reworked.
 
 ## KI-003 — Completed transfers keep seeding indefinitely, including on cellular (open, expected until seeding controls exist)
 - Observed: after completion the log shows `state=SEEDING` with about 87 connections; the foreground service stays alive while any transfer exists. Seeding limits, Wi-Fi-only and stop-on-complete are on the unbuilt Phase 1 list.
