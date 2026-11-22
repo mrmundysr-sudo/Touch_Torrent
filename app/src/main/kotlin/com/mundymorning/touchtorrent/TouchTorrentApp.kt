@@ -29,10 +29,17 @@ class TouchTorrentApp : Application() {
         EngineHolder.posixDiskIo = prefs.getBoolean(PREF_POSIX, true)
         EngineHolder.tcpOnly = prefs.getBoolean(PREF_TCP_ONLY, false)
         EngineHolder.maxConnections = if (prefs.getBoolean(PREF_MAX8, false)) 8 else 0
+        val settings = getSharedPreferences(SETTINGS_PREFS, MODE_PRIVATE)
+        EngineHolder.stopOnComplete = settings.getBoolean(PREF_STOP_ON_COMPLETE, true)
+        EngineHolder.uploadLimitBytesPerSec = settings.getInt(PREF_UPLOAD_LIMIT_KBPS, 0) * 1000
+        NetworkPolicy.start(this)
         handler.postDelayed(heartbeat, 3_000)
     }
 
     companion object {
+        const val SETTINGS_PREFS = "settings"
+        const val PREF_STOP_ON_COMPLETE = "stop_on_complete"
+        const val PREF_UPLOAD_LIMIT_KBPS = "upload_limit_kbps"
         const val TEST_PREFS = "test_prefs"
         const val PREF_POSIX = "posix_disk_io"
         const val PREF_TCP_ONLY = "tcp_only"

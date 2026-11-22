@@ -18,6 +18,17 @@ object EngineHolder {
     @Volatile
     var maxConnections = 0
 
+    /** Seeding and speed settings, loaded from preferences by the Application. */
+    @Volatile
+    var stopOnComplete = true
+
+    @Volatile
+    var uploadLimitBytesPerSec = 0
+
+    /** Conservative until the first connectivity callback says the network is allowed. */
+    @Volatile
+    var networkAllowed = false
+
     @Volatile
     var created = false
         private set
@@ -28,6 +39,9 @@ object EngineHolder {
             it.log = logger
             it.tcpOnly = tcpOnly
             it.maxConnections = maxConnections
+            it.stopOnComplete = stopOnComplete
+            it.uploadLimitBytesPerSec = uploadLimitBytesPerSec
+            it.setNetworkAllowed(networkAllowed)
         }
     }
 }

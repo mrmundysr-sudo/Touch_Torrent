@@ -37,6 +37,11 @@
 - Decision: builds run on GitHub Actions via the shared Touch AutoBuild workflow (pinned to reviewed hub release v1.2.0, 9388963; an earlier pin to hub HEAD ee38c46 failed with 'workflow was not found' on run 44970062542, cause not established). Development branches use the `claude/` prefix so the caller triggers. The sandbox cannot compile Android or read Actions runs; results must be confirmed from live run data before any "builds" claim.
 - Note: onboarding this repo in the hub's `autobuild/projects.yml` is a change to another repository and has NOT been made; needs owner approval.
 
+## DEC-007 — Network, seeding and upload defaults
+- Status: Approved by owner (chat, 2026-11-22)
+- Decision: downloads run on wifi only by default, with a clear "allow mobile data" setting that shows a data-usage warning before it is turned on; a completed transfer stops uploading by default and seeds only when the user resumes it; an optional upload speed limit, off by default. A no-peers notice appears when the DHT finds no nodes for 30 s (network may block UDP, e.g. hotel wifi; KI-004).
+- Not decided: seeding ratio/time limits, per-transfer speed limits, download speed limit, mobile-data usage counter.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 

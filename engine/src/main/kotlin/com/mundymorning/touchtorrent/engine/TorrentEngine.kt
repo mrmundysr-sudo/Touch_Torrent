@@ -81,6 +81,7 @@ class TorrentEngine(
             session.start(params)
             log?.invoke("session start done diskIo=${if (usePosixDiskIo) "posix" else "mmap"}")
             applyLimits()
+            applyNetworkPolicy()
         }
         if (pollJob == null) {
             pollJob = scope.launch {
@@ -106,15 +107,58 @@ class TorrentEngine(
             applyLimits()
         }
 
+    /** Upload rate cap in bytes per second; 0 = unlimited. Applies immediately when running. */
+    var uploadLimitBytesPerSec: Int = 0
+        set(value) {
+            field = value.coerceAtLeast(0)
+            applyLimits()
+        }
+
+    /** Stop uploading once a transfer completes, unless the user resumed it on purpose (see [keepSeeding]). */
+    @Volatile
+    var stopOnComplete: Boolean = true
+
+    private val keepSeeding: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    @Volatile
+    private var networkAllowed = true
+    private val _networkPaused = MutableStateFlow(false)
+
+    /** True while all transfers are held because the current network is not allowed (e.g. wifi-only on mobile data). */
+    val networkPaused: StateFlow<Boolean> = _networkPaused
+
+    /** Called by the app when the allowed-network policy changes; pauses or resumes the whole session. */
+    fun setNetworkAllowed(allowed: Boolean) {
+        networkAllowed = allowed
+        _networkPaused.value = !allowed
+        applyNetworkPolicy()
+    }
+
+    private fun applyNetworkPolicy() {
+        if (!session.isRunning) return
+        try {
+            if (!networkAllowed && !session.isPaused) {
+                session.pause()
+                log?.invoke("network policy: session paused (network not allowed)")
+            } else if (networkAllowed && session.isPaused) {
+                session.resume()
+                log?.invoke("network policy: session resumed")
+            }
+        } catch (t: Throwable) {
+            _lastError.value = "applyNetworkPolicy failed: " + t.stackTraceToString().take(1500)
+        }
+    }
+
     private fun applyLimits() {
         if (!session.isRunning) return
         try {
             val pack = SettingsPack()
+            pack.uploadRateLimit(uploadLimitBytesPerSec)
             pack.connectionsLimit(if (maxConnections > 0) maxConnections else 200)
             pack.setBoolean(settings_pack.bool_types.enable_outgoing_utp.swigValue(), !tcpOnly)
             pack.setBoolean(settings_pack.bool_types.enable_incoming_utp.swigValue(), !tcpOnly)
             session.applySettings(pack)
-            log?.invoke("limits applied tcpOnly=$tcpOnly maxConnections=${if (maxConnections > 0) maxConnections else 200}")
+            log?.invoke("limits applied tcpOnly=$tcpOnly maxConnections=${if (maxConnections > 0) maxConnections else 200} uploadLimit=$uploadLimitBytesPerSec B/s")
         } catch (t: Throwable) {
             _lastError.value = "applyLimits failed: " + t.stackTraceToString().take(1500)
         }
@@ -182,25 +226,53 @@ class TorrentEngine(
         log?.invoke("download() returned")
     }
 
-    fun pause(infoHash: String) = withHandle(infoHash) { h ->
-        h.unsetFlags(TorrentFlags.AUTO_MANAGED)
-        h.pause()
+    fun pause(infoHash: String) {
+        keepSeeding.remove(infoHash)
+        withHandle(infoHash) { h ->
+            h.unsetFlags(TorrentFlags.AUTO_MANAGED)
+            h.pause()
+        }
     }
 
-    fun resume(infoHash: String) = withHandle(infoHash) { h ->
-        h.setFlags(TorrentFlags.AUTO_MANAGED)
-        h.resume()
+    /** Resuming a completed transfer is the user choosing to seed it, so the stop-on-complete rule leaves it alone. */
+    fun resume(infoHash: String) {
+        if (isComplete(infoHash)) keepSeeding.add(infoHash)
+        withHandle(infoHash) { h ->
+            h.setFlags(TorrentFlags.AUTO_MANAGED)
+            h.resume()
+        }
     }
 
     fun pauseAll() = synchronized(lock) { tracked.toList() }.forEach { pause(it) }
 
-    fun resumeAll() = synchronized(lock) { tracked.toList() }.forEach { resume(it) }
+    /** Resumes unfinished transfers only; completed ones stay stopped until the user resumes them individually. */
+    fun resumeAll() = synchronized(lock) { tracked.toList() }.forEach { if (!isComplete(it)) resume(it) }
+
+    private fun isComplete(infoHash: String): Boolean = try {
+        val h = session.find(Sha1Hash.parseHex(infoHash))
+        h != null && h.isValid && h.status().let { it.totalWanted() > 0 && it.totalWantedDone() >= it.totalWanted() }
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun enforceSeedingPolicy(hash: String, handle: org.libtorrent4j.TorrentHandle, s: TorrentStatus) {
+        if (!stopOnComplete || hash in keepSeeding) return
+        val st = s.state()
+        val done = st == TorrentStatus.State.SEEDING || st == TorrentStatus.State.FINISHED
+        val paused = s.flags().and_(TorrentFlags.PAUSED).non_zero()
+        if (done && !paused) {
+            handle.unsetFlags(TorrentFlags.AUTO_MANAGED)
+            handle.pause()
+            log?.invoke("seeding policy: stopped ${hash.take(8)} after completion")
+        }
+    }
 
     /** Removes the transfer from the session; downloaded files stay unless [deleteFiles] is true. */
     fun remove(infoHash: String, deleteFiles: Boolean) {
         val handle = session.find(Sha1Hash.parseHex(infoHash)) ?: return
         if (deleteFiles) session.remove(handle, SessionHandle.DELETE_FILES) else session.remove(handle)
         synchronized(lock) { tracked.remove(infoHash) }
+        keepSeeding.remove(infoHash)
         publish()
     }
 
@@ -221,7 +293,7 @@ class TorrentEngine(
     val networkNotice: StateFlow<String?> = _networkNotice
 
     private fun updateNetworkNotice(snaps: List<TransferSnapshot>): Unit = synchronized(noticeLock) {
-        val waiting = snaps.any {
+        val waiting = !_networkPaused.value && snaps.any {
             (it.state == TransferState.DOWNLOADING || it.state == TransferState.FETCHING_METADATA) && it.peers == 0
         }
         val nodes = if (waiting) {
@@ -241,7 +313,7 @@ class TorrentEngine(
             _networkNotice.value =
                 "No peers found after 30 s and the DHT cannot reach any nodes. This network may be blocking " +
                     "UDP (common on hotel, guest and some work wifi), or you may be offline. " +
-                    "Try mobile data or another network."
+                    "Try another network, or allow mobile data in the settings."
         }
     }
 
@@ -256,6 +328,7 @@ class TorrentEngine(
                 } else {
                     val status = handle.status()
                     logStatusChange(hash, status)
+                    enforceSeedingPolicy(hash, handle, status)
                     status.toSnapshot(hash)
                 }
             } catch (t: Exception) {
@@ -294,7 +367,7 @@ class TorrentEngine(
         val paused = flags().and_(TorrentFlags.PAUSED).non_zero()
         val state = when {
             err.isError -> TransferState.ERROR
-            paused -> TransferState.PAUSED
+            paused -> if (totalWanted() > 0 && totalWantedDone() >= totalWanted()) TransferState.FINISHED else TransferState.PAUSED
             else -> when (state()) {
                 TorrentStatus.State.CHECKING_FILES, TorrentStatus.State.CHECKING_RESUME_DATA -> TransferState.CHECKING
                 TorrentStatus.State.DOWNLOADING_METADATA -> TransferState.FETCHING_METADATA

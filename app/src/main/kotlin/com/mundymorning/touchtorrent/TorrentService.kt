@@ -109,8 +109,11 @@ class TorrentService : Service() {
         val wanted = list.sumOf { it.bytesWanted }
         val done = list.sumOf { it.bytesDone }
         val percent = if (wanted > 0) ((done * 100) / wanted).toInt() else 0
-        val text = if (list.isEmpty()) "Starting..." else
-            "${list.size} transfer(s), $active active - down ${rate(down)}, up ${rate(up)}"
+        val text = when {
+            list.isEmpty() -> "Starting..."
+            engine.networkPaused.value -> "Waiting for wifi (mobile data is off in settings)"
+            else -> "${list.size} transfer(s), $active active - down ${rate(down)}, up ${rate(up)}"
+        }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )

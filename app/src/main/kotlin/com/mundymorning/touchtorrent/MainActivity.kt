@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -101,7 +103,7 @@ class MainActivity : ComponentActivity() {
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 8: no-peers notice)")
+            Text("Touch Torrent (milestone 2, slice 9: seeding, wifi-only, upload limit)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -109,6 +111,70 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = { CrashReporter.clear(this@MainActivity); crash = null }) { Text("Dismiss") }
             }
             engineError?.let { Text("Engine error: $it") }
+
+            // ---- Settings: network, seeding, upload limit ----
+            val allowMobile by NetworkPolicy.allowMobile.collectAsState()
+            val networkDescription by NetworkPolicy.description.collectAsState()
+            val networkPaused by engine.networkPaused.collectAsState()
+            val settingsPrefs = remember { getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE) }
+            var stopOnComplete by remember { mutableStateOf(settingsPrefs.getBoolean(TouchTorrentApp.PREF_STOP_ON_COMPLETE, true)) }
+            var uploadLimitText by remember {
+                mutableStateOf(settingsPrefs.getInt(TouchTorrentApp.PREF_UPLOAD_LIMIT_KBPS, 0).toString())
+            }
+            var showMobileWarning by remember { mutableStateOf(false) }
+            Text("Settings")
+            Text("Connection now: $networkDescription")
+            if (networkPaused) Text("Transfers are waiting for wifi. Turn on mobile data below to download on this connection.")
+            Row {
+                Checkbox(checked = allowMobile, onCheckedChange = {
+                    if (it) showMobileWarning = true else NetworkPolicy.setAllowMobile(this@MainActivity, false)
+                })
+                Text("Allow downloads on mobile data (off = wifi only)")
+            }
+            if (showMobileWarning) {
+                AlertDialog(
+                    onDismissRequest = { showMobileWarning = false },
+                    title = { Text("Use mobile data?") },
+                    text = {
+                        Text(
+                            "Torrents are often several gigabytes (the Ubuntu ISO alone is about 6.5 GB), and uploading to " +
+                                "other people uses data too. This can use up your mobile data plan, slow it down, or cost extra. " +
+                                "Allow downloads on mobile data?",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            NetworkPolicy.setAllowMobile(this@MainActivity, true)
+                            showMobileWarning = false
+                        }) { Text("Allow mobile data") }
+                    },
+                    dismissButton = { TextButton(onClick = { showMobileWarning = false }) { Text("Keep wifi only") } },
+                )
+            }
+            Row {
+                Checkbox(checked = stopOnComplete, onCheckedChange = {
+                    stopOnComplete = it
+                    settingsPrefs.edit().putBoolean(TouchTorrentApp.PREF_STOP_ON_COMPLETE, it).apply()
+                    EngineHolder.stopOnComplete = it
+                    engine.stopOnComplete = it
+                })
+                Text("Stop uploading when a download completes (tap Resume on a finished transfer to seed it)")
+            }
+            OutlinedTextField(
+                value = uploadLimitText,
+                onValueChange = { v ->
+                    if (v.length <= 6 && v.all { c -> c.isDigit() }) {
+                        uploadLimitText = v
+                        val kbps = v.toIntOrNull() ?: 0
+                        settingsPrefs.edit().putInt(TouchTorrentApp.PREF_UPLOAD_LIMIT_KBPS, kbps).apply()
+                        EngineHolder.uploadLimitBytesPerSec = kbps * 1000
+                        engine.uploadLimitBytesPerSec = kbps * 1000
+                    }
+                },
+                label = { Text("Upload limit in kB/s (0 = unlimited)") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             val testPrefs = remember { getSharedPreferences(TouchTorrentApp.TEST_PREFS, Context.MODE_PRIVATE) }
             var posix by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_POSIX, true)) }
             var tcpOnly by remember { mutableStateOf(testPrefs.getBoolean(TouchTorrentApp.PREF_TCP_ONLY, false)) }
