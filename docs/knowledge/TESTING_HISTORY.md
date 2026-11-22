@@ -7,6 +7,6 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 ## 2026-11-21 — Milestone 1 skeleton
 - Commit/branch: 56a837310095dd2408a8565c5046374a2679b8d7, claude/phase1-foundation
 - CI: Actions run 44972445829 (autobuild.yml run #5), conclusion Success; artifact `Touch-Torrent-debug-5` sha256 abb8c2655ca42e8acb6e0ac3e519a3e8a532804bdce19376a0aea4b7576c9e62. Earlier runs 44970062542 (workflow not found), 44972037760 (catalog alias), 44972205199 (compileSdk 36 too low) failed and were repaired.
-- Device test (manual, owner's phone, screenshot supplied 2026-11-21 20:46 local, Android device model/version not recorded): app installed and launched; screen showed "Touch Torrent (milestone 1 skeleton)" and "libtorrent: 2.1.0.0".
+- Device test (manual, owner's phone, screenshot supplied 2026-11-21 20:46 local, device: Samsung Galaxy S26 Ultra, model SM-S948U; Android version not yet recorded): app installed and launched; screen showed "Touch Torrent (milestone 1 skeleton)" and "libtorrent: 2.1.0.0".
 - Establishes: the libtorrent4j native library loads and reports a version on that device.
 - Does not establish: any search, download, service, storage or recovery behavior; other devices/ABIs; the APK was installed from the Actions artifact (assumed, not stated).
