@@ -39,3 +39,12 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Owner screenshot 09:59 (slice 5 build, `Touch-Torrent-debug-17`): header "Disk I/O active this run: posix", Posix ticked, TCP only and Max 8 connections unticked. Together with the log this identifies posix disk I/O with default network settings as the working configuration.
 - Does not establish: that mmap is the only trigger (one successful posix run so far), download completion, file integrity, other devices or networks.
 
+## 2026-11-22 — Slice 6 posix default, full download (header "slice 6: posix default"; APK believed to be `Touch-Torrent-debug-19`, commit 68a624d, CI run 45035876176)
+- Device: Galaxy S26 Ultra, Android 17, T-Mobile 5G UC; Ubuntu 26.04.1 ISO (6,482,409,472 B). Owner screenshots 10:09-10:13 and pasted engine log to 10:14:18.
+- Screen at 10:09: "Disk I/O active this run: posix", Posix ticked, TCP only and Max 8 unticked (defaults, nothing changed by the owner).
+- Notifications (owner screenshots from the notification shade, i.e. app not in the foreground): 10:09 progress bar showing; 10:10 "1 active - down 21.0 MB/s"; 10:10 "0 active - down 12.5 MB/s" (see KI-002); 10:11 "down 15.5 MB/s, up 3 kB/s"; 10:13 "down 22.7 MB/s". Pause all / Resume all / Stop buttons rendered.
+- App at 10:13: `DOWNLOADING 92% down 26567119 B/s peers 198 seeds 191`.
+- Log: 10:14:16 `state=SEEDING conn=87 ... down=4327103890B err=none` (the `down` value is libtorrent's session counter), then normal peer churn ("upload to upload connection" disconnects are two seeds meeting).
+- Establishes: a complete multi-GB download on this phone with the default build, no crash, foreground service and progress notification working while the app was backgrounded, Pause all/Resume all buttons present. libtorrent reports SEEDING, which means every piece was verified against the torrent's hashes.
+- Does not establish: the file's SHA-256 against Ubuntu's published value (not checked); behavior on Wi-Fi, other devices or after a process restart (no persistence yet); that tapping the notification buttons works (buttons seen, taps not confirmed); battery/thermal behavior.
+

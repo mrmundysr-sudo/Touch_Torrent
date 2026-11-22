@@ -3,7 +3,7 @@
 
 Track issue ID, affected version/component, symptoms, reproduction, severity, current status, workaround, owner and evidence links. Preserve unresolved issues and update them after retesting.
 
-## KI-001 — Process is killed within seconds of the first peers connecting (mitigated in slice 6; awaiting device confirmation)
+## KI-001 — Process is killed within seconds of the first peers connecting (mitigated by posix disk I/O; verified on one device)
 - Component: unknown (engine/libtorrent, storage, or the OS). Severity: blocks Phase 1 downloads.
 - Evidence (owner screenshots, build slice 4 = `Touch-Torrent-debug-16`, Galaxy S26 Ultra, Android 17, on cellular "5G UC"; Ubuntu 26.04.1 ISO):
   - Run at 22:14: heartbeat `peers=0` for about 90 s, `peers=1` at 22:14:09, process gone by 22:14:15 (new `process start`).
@@ -14,4 +14,11 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - Next: slice 5 adds test switches (posix disk I/O, TCP only, max 8 connections) to isolate the trigger.
 - Isolation results (slice 5 build `Touch-Torrent-debug-17`): with memory-mapped disk I/O (`diskIo=mmap`), TCP-only plus 8 connections still died within about 2-8 s of first peer/payload activity (22:33 and 22:35 runs). So uTP and connection count are not the cause. A later run (2026-11-22 09:56) reported by the owner as working reached 2.5 GB at about 190 peers with both uTP and TCP active; its pasted excerpt has no session-start line, but an owner screenshot at 09:59 (same slice 5 build) shows "Disk I/O active this run: posix" with Posix ticked and TCP-only/Max-8 unticked, which matches the 198 connections in the log. Posix is therefore the configuration that worked (one successful run so far).
 - Mitigation: slice 6 makes the posix disk back-end the default. Trade-off: libtorrent4j documents posix as single-threaded and for Android devices with problem storage drivers; speed on this phone was about 19 MB/s over cellular in the working run. Root cause of the mmap-related kill (signal 2) is still unexplained; revisit before enabling mmap anywhere. Not tested: other devices, internal-storage download location, Wi-Fi.
+- Device confirmation (2026-11-22 10:09-10:14, build slice 6, APK `Touch-Torrent-debug-19` assumed; the header on screen read "slice 6: posix default"): a full Ubuntu ISO download ran to `state=SEEDING` with posix as the default and no switches touched, at 12-26 MB/s, about 198 connections, with the app in the background and the notification updating. Root cause of the mmap-related kill is still unexplained, so mmap must stay off on this phone; not tested on other devices.
+
+## KI-002 — Notification said "0 active" while showing 12.5 MB/s (open, minor, unexplained)
+- Observed once (owner screenshot 10:10, slice 6 build): "1 transfer(s), 0 active - down 12.5 MB/s". "Active" counts DOWNLOADING, CHECKING and FETCHING_METADATA only. Possibly captured right after a Pause all / Resume all (the owner was exercising the actions) with a stale rate; not confirmed. Re-check when the notification is reworked.
+
+## KI-003 — Completed transfers keep seeding indefinitely, including on cellular (open, expected until seeding controls exist)
+- Observed: after completion the log shows `state=SEEDING` with about 87 connections; the foreground service stays alive while any transfer exists. Seeding limits, Wi-Fi-only and stop-on-complete are on the unbuilt Phase 1 list.
 
