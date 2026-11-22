@@ -4,9 +4,9 @@
 
 ## Current handoff (fill with verified facts)
 - Default branch: `main` (verified at initialization)
-- Active development branch: **Not established**
+- Active development branch: `claude/phase1-foundation` (milestone 1 verified at 56a8373)
 - Latest verified APK branch / commit: **Not established**
-- Latest successful GitHub Actions run / artifact: **Not established**
+- Latest successful GitHub Actions run / artifact: run 44972445829 / `Touch-Torrent-debug-5` (commit 56a8373)
 - Open PRs and their base/head: **Check GitHub**
 - Recommended starting ref for next task: **Determine after verification**
 - Current approved task: **See docs/DEVELOPMENT_PLAN.md and owner instructions**
