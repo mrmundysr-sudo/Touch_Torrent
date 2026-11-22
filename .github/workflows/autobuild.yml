@@ -22,4 +22,4 @@ jobs:
       project_dir: "."
       java_version: "17"
       tasks: "assembleDebug"
-      sdk_packages: "platforms;android-36"
+      # No sdk_packages: AGP fetches the compileSdk platform (android-37.1) itself, as TorrentSearch's own CI relies on.

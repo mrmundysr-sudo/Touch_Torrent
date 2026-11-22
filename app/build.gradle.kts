@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "com.mundymorning.touchtorrent"
-    compileSdk = 36
+    // Required by the current androidx/Compose dependencies (CI run 44972205199); same form as TorrentSearch.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.mundymorning.touchtorrent"

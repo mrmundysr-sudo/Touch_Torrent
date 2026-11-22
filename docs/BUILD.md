@@ -1,6 +1,6 @@
 # Build Instructions
 
-- Requires JDK 17+ and the Android SDK (platform 36). Gradle wrapper 9.9.1 is checked in.
+- Requires JDK 17+ and the Android SDK (platform 37.1). Gradle wrapper 9.9.1 is checked in.
 - Local: `./gradlew assembleDebug` -> `app/build/outputs/apk/debug/app-debug.apk` (package `com.mundymorning.touchtorrent.debug`).
 - CI: `.github/workflows/autobuild.yml` builds every push to a `claude/**` branch through the shared Touch AutoBuild workflow.
 - Modules: `:app` (UI, service), `:engine` (libtorrent4j wrapper). `:search` and `:media` are added in later milestones.
