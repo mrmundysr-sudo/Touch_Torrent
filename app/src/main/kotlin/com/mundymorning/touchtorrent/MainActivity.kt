@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -24,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mundymorning.touchtorrent.engine.EngineInfo
 import com.mundymorning.touchtorrent.engine.TorrentEngine
+import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
+import java.io.File
 import com.mundymorning.touchtorrent.ui.theme.TouchTorrentTheme
 import kotlinx.coroutines.launch
 
@@ -53,6 +59,9 @@ class MainActivity : ComponentActivity() {
         var magnet by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("Paste a magnet link or open a .torrent file.") }
         var metadata by remember { mutableStateOf<TorrentMetadata?>(null) }
+        val selected = remember { mutableStateMapOf<Int, Boolean>() }
+        val transfers by engine.transfers.collectAsState()
+        val saveDir = File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent")
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -71,7 +80,7 @@ class MainActivity : ComponentActivity() {
         }
 
         Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 1)")
+            Text("Touch Torrent (milestone 2, slice 2)")
             Text("libtorrent: $version")
             OutlinedTextField(
                 value = magnet,
@@ -95,9 +104,43 @@ class MainActivity : ComponentActivity() {
             Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Open .torrent file") }
             Text(status)
             metadata?.let { m ->
+                if (selected.isEmpty()) m.files.forEach { selected[it.index] = true }
                 Text("${m.name}\n${m.infoHash}\n${m.files.size} files, ${m.totalSizeBytes} bytes")
-                LazyColumn {
-                    items(m.files) { f -> Text("${f.index}: ${f.path} (${f.sizeBytes} B)") }
+                Button(onClick = {
+                    try {
+                        engine.addTransfer(m, saveDir, selected.filterValues { it }.keys)
+                        status = "Started: ${m.name}"
+                    } catch (e: InsufficientSpaceException) {
+                        status = "Not enough free space (need ${e.neededBytes} B, have ${e.availableBytes} B)."
+                    } catch (e: Exception) {
+                        status = "Error: ${e.message}"
+                    }
+                }) { Text("Download selected files") }
+                m.files.forEach { f ->
+                    Row {
+                        Checkbox(
+                            checked = selected[f.index] ?: true,
+                            onCheckedChange = { selected[f.index] = it },
+                        )
+                        Text("${f.path} (${f.sizeBytes} B)")
+                    }
+                }
+            }
+            Text("Transfers (saving to ${saveDir.path})")
+            LazyColumn {
+                items(transfers) { t ->
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Text("${t.name}\n${t.state} ${(t.progress * 100).toInt()}%  down ${t.downloadRateBytesPerSec} B/s  up ${t.uploadRateBytesPerSec} B/s  peers ${t.peers} seeds ${t.seeds}")
+                        t.errorMessage?.let { Text("Error: $it") }
+                        Row {
+                            Button(onClick = { engine.pause(t.infoHash) }) { Text("Pause") }
+                            Button(onClick = { engine.resume(t.infoHash) }) { Text("Resume") }
+                        }
+                        Row {
+                            Button(onClick = { engine.remove(t.infoHash, deleteFiles = false) }) { Text("Remove") }
+                            Button(onClick = { engine.remove(t.infoHash, deleteFiles = true) }) { Text("Delete files") }
+                        }
+                    }
                 }
             }
         }

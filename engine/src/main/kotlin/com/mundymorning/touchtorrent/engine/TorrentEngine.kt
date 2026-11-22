@@ -1,24 +1,55 @@
 package com.mundymorning.touchtorrent.engine
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.libtorrent4j.Priority
+import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
+import org.libtorrent4j.Sha1Hash
+import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.TorrentStatus
+import org.libtorrent4j.swig.torrent_flags_t
 import java.io.File
 
 /**
  * Thin wrapper around libtorrent4j. No UI, search or media code belongs here.
- * Milestone 2 slice 1: session lifecycle and metadata only. Downloading is added in the next slice.
+ * Milestone 2 slice 2: metadata plus add / pause / resume / remove with polled status.
+ * Persistence and background service are separate slices.
  */
 class TorrentEngine {
     private val session = SessionManager()
     private val lock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var pollJob: Job? = null
+    private val tracked = LinkedHashSet<String>()
+
+    private val _transfers = MutableStateFlow<List<TransferSnapshot>>(emptyList())
+    val transfers: StateFlow<List<TransferSnapshot>> = _transfers
 
     fun start() = synchronized(lock) {
         if (!session.isRunning) session.start()
+        if (pollJob == null) {
+            pollJob = scope.launch {
+                while (isActive) {
+                    publish()
+                    delay(1000)
+                }
+            }
+        }
     }
 
     fun stop() = synchronized(lock) {
+        pollJob?.cancel()
+        pollJob = null
         if (session.isRunning) session.stop()
     }
 
@@ -49,6 +80,94 @@ class TorrentEngine {
         tempDir.mkdirs()
         val bytes = session.fetchMagnet(magnetUri, timeoutSeconds, tempDir) ?: return@withContext null
         parseTorrentBytes(bytes)
+    }
+
+    /**
+     * Starts downloading the files whose indexes are in [selectedFileIndexes] (all files if null) into [saveDir].
+     * Checks free space for the selected files first.
+     * @throws InsufficientSpaceException, StorageUnavailableException
+     */
+    fun addTransfer(metadata: TorrentMetadata, saveDir: File, selectedFileIndexes: Set<Int>? = null) {
+        start()
+        if (!saveDir.isDirectory && !saveDir.mkdirs()) {
+            throw StorageUnavailableException("Cannot create download folder: ${saveDir.path}")
+        }
+        if (!saveDir.canWrite()) throw StorageUnavailableException("Download folder is not writable: ${saveDir.path}")
+        val wanted = metadata.files
+            .filter { selectedFileIndexes == null || it.index in selectedFileIndexes }
+            .sumOf { it.sizeBytes }
+        val available = saveDir.usableSpace
+        if (wanted > available) throw InsufficientSpaceException(wanted, available)
+
+        val info = TorrentInfo.bdecode(metadata.torrentBytes)
+        val priorities = Array(info.numFiles()) { i ->
+            if (selectedFileIndexes == null || i in selectedFileIndexes) Priority.DEFAULT else Priority.IGNORE
+        }
+        synchronized(lock) { tracked.add(metadata.infoHash) }
+        session.download(info, saveDir, null, priorities, null, torrent_flags_t())
+    }
+
+    fun pause(infoHash: String) = withHandle(infoHash) { h ->
+        h.unsetFlags(TorrentFlags.AUTO_MANAGED)
+        h.pause()
+    }
+
+    fun resume(infoHash: String) = withHandle(infoHash) { h ->
+        h.setFlags(TorrentFlags.AUTO_MANAGED)
+        h.resume()
+    }
+
+    /** Removes the transfer from the session; downloaded files stay unless [deleteFiles] is true. */
+    fun remove(infoHash: String, deleteFiles: Boolean) {
+        val handle = session.find(Sha1Hash.parseHex(infoHash)) ?: return
+        if (deleteFiles) session.remove(handle, SessionHandle.DELETE_FILES) else session.remove(handle)
+        synchronized(lock) { tracked.remove(infoHash) }
+        publish()
+    }
+
+    private fun withHandle(infoHash: String, block: (org.libtorrent4j.TorrentHandle) -> Unit) {
+        val handle = session.find(Sha1Hash.parseHex(infoHash)) ?: return
+        if (handle.isValid) block(handle)
+        publish()
+    }
+
+    private fun publish() {
+        if (!session.isRunning) return
+        val hashes = synchronized(lock) { tracked.toList() }
+        _transfers.value = hashes.mapNotNull { hash ->
+            val handle = session.find(Sha1Hash.parseHex(hash))
+            if (handle == null || !handle.isValid) null else handle.status().toSnapshot(hash)
+        }
+    }
+
+    private fun TorrentStatus.toSnapshot(hash: String): TransferSnapshot {
+        val err = errorCode()
+        val paused = flags().and_(TorrentFlags.PAUSED).non_zero()
+        val state = when {
+            err.isError -> TransferState.ERROR
+            paused -> TransferState.PAUSED
+            else -> when (state()) {
+                TorrentStatus.State.CHECKING_FILES, TorrentStatus.State.CHECKING_RESUME_DATA -> TransferState.CHECKING
+                TorrentStatus.State.DOWNLOADING_METADATA -> TransferState.FETCHING_METADATA
+                TorrentStatus.State.DOWNLOADING -> TransferState.DOWNLOADING
+                TorrentStatus.State.FINISHED -> TransferState.FINISHED
+                TorrentStatus.State.SEEDING -> TransferState.SEEDING
+                else -> TransferState.CHECKING
+            }
+        }
+        return TransferSnapshot(
+            infoHash = hash,
+            name = name(),
+            state = state,
+            progress = progress(),
+            downloadRateBytesPerSec = downloadPayloadRate(),
+            uploadRateBytesPerSec = uploadPayloadRate(),
+            bytesDone = totalWantedDone(),
+            bytesWanted = totalWanted(),
+            peers = numPeers(),
+            seeds = numSeeds(),
+            errorMessage = if (err.isError) err.message else null,
+        )
     }
 
     private fun TorrentInfo.toMetadata(bytes: ByteArray): TorrentMetadata {
