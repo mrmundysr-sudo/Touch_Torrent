@@ -17,9 +17,9 @@ Owner-selected direction: custom Android app using TorrentSearch search code, li
 ## Phase 1 — Working search and reliable downloads
 Use a simple readable temporary interface.
 
-- [ ] Search across verified working providers; enable/disable controls and clear provider errors.
-- [ ] Results: title, size, seeders, provider, sorting and filtering.
-- [ ] Magnet links and .torrent imports, including Android share/open actions. (Magnet "Start download" built in slice 13 and verified on the owner's phone 2026-11-22 (metadata, download, pause/resume); .torrent import works; share/open intents not built.)
+- [ ] Search across verified working providers; enable/disable controls and clear provider errors. (Slice 16: framework, Search tab and Internet Archive provider built and CI-verified, awaiting device test; further providers need an owner decision, see KI-008.)
+- [ ] Results: title, size, seeders, provider, sorting and filtering. (Slice 16: title, size, provider, category, sorting and category filter; no seeder counts from the Internet Archive; awaiting device test.)
+- [ ] Magnet links and .torrent imports, including Android share/open actions. (Magnet "Start download" built in slice 13 and verified on the owner's phone 2026-11-22 (metadata, download, pause/resume); .torrent import works; open/share intents built in slice 16, awaiting device test.)
 - [ ] Retrieve metadata and allow individual file selection before downloading.
 - [ ] Transfer list with progress, speed, status and actionable failure messages.
 - [ ] Pause, resume, cancel; distinguish removing a transfer from deleting its files.
