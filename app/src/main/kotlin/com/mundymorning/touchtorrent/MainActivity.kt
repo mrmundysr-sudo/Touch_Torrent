@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) { engine.addMagnet(magnet, downloadDir) }
                 }
                 fileUrl != null -> {
-                    val bytes = Http.getBytes(fileUrl)
+                    val bytes = Http.getBytes(fileUrl, allowPlainHttp = t.allowPlainHttp)
                     val md = engine.parseTorrentBytes(bytes)
                     withContext(Dispatchers.IO) { engine.addTransfer(md, downloadDir, null) }
                 }
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
             val magnet = t.magnetUri
             when {
                 fileUrl != null -> {
-                    val md = engine.parseTorrentBytes(Http.getBytes(fileUrl))
+                    val md = engine.parseTorrentBytes(Http.getBytes(fileUrl, allowPlainHttp = t.allowPlainHttp))
                     incomingMetadata = md
                     tab = 0
                     "Opened the file list for ${t.name} on the Transfers tab."
@@ -322,7 +322,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 18: sources)")
+            Text("Touch Torrent (milestone 2, slice 19: sources + http warning)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->

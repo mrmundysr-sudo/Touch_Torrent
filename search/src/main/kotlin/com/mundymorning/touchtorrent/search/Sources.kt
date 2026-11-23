@@ -21,6 +21,8 @@ data class UserSource(
     val type: SourceType,
     val url: String,
     val apiKey: String,
+    /** The user accepted that this http:// address is not encrypted. Only meaningful outside the local network. */
+    val allowInsecure: Boolean = false,
 )
 
 /** Saving, loading and checking the user's source list. */
@@ -39,7 +41,8 @@ object SourceStore {
                     .put("name", it.name)
                     .put("type", it.type.name)
                     .put("url", it.url)
-                    .put("key", it.apiKey),
+                    .put("key", it.apiKey)
+                    .put("insecure", it.allowInsecure),
             )
         }
         return arr.toString()
@@ -59,6 +62,7 @@ object SourceStore {
                         type = SourceType.valueOf(o.getString("type")),
                         url = o.getString("url"),
                         apiKey = o.optString("key", ""),
+                        allowInsecure = o.optBoolean("insecure", false),
                     )
                 } catch (e: Exception) {
                     null
@@ -70,7 +74,7 @@ object SourceStore {
     }
 
     /** Returns an error message for the user, or null when the name and address are acceptable. */
-    fun validate(name: String, url: String): String? {
+    fun validate(name: String, url: String, allowInsecure: Boolean = false): String? {
         if (name.isBlank()) return "Give the source a name."
         if (name.trim().length > 60) return "The name is too long (60 characters at most)."
         val u = url.trim()
@@ -83,8 +87,8 @@ object SourceStore {
         val scheme = uri.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return "The address must start with https:// (or http:// for a device on your own network)."
         val host = uri.host ?: return "That is not a valid web address."
-        if (scheme == "http" && !UrlRules.isPrivateHost(host)) {
-            return "Use https:// for sources outside your own network."
+        if (scheme == "http" && !UrlRules.isPrivateHost(host) && !allowInsecure) {
+            return "This address is not encrypted. Tick the box to accept the risk, or use https://."
         }
         return null
     }
@@ -116,6 +120,14 @@ object UrlRules {
                 (n[0] == 100 && n[1] in 64..127)
         }
         return !h.contains('.')
+    }
+
+    /** True for an http:// address outside the local network: the case that needs the user's acceptance. */
+    fun needsInsecureConsent(url: String): Boolean = try {
+        val u = URI(url.trim())
+        u.scheme.equals("http", ignoreCase = true) && u.host != null && !isPrivateHost(u.host)
+    } catch (e: Exception) {
+        false
     }
 
     fun hostOf(url: String): String = try {

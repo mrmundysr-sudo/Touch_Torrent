@@ -4,7 +4,7 @@ package com.mundymorning.touchtorrent.search
 class TorznabProvider(private val source: UserSource) : SearchProvider {
     override val id = source.id
     override val name = source.name
-    override val url = UrlRules.hostOf(source.url)
+    override val url = UrlRules.hostOf(source.url) + if (UrlRules.needsInsecureConsent(source.url)) ", not encrypted" else ""
     override val supportedCategories: Set<Category> = Category.values().toSet()
     override val enabledByDefault = true
 
@@ -15,7 +15,7 @@ class TorznabProvider(private val source: UserSource) : SearchProvider {
         sb.append("t=search&q=").append(FeedParser.encode(query))
         if (source.apiKey.isNotBlank()) sb.append("&apikey=").append(FeedParser.encode(source.apiKey.trim()))
         FeedParser.torznabCategories(category)?.let { sb.append("&cat=").append(it) }
-        return FeedParser.parseTorznab(Http.getText(sb.toString()), name)
+        return FeedParser.parseTorznab(Http.getText(sb.toString(), source.allowInsecure), name, source.allowInsecure)
     }
 }
 
@@ -26,14 +26,14 @@ class TorznabProvider(private val source: UserSource) : SearchProvider {
 class FeedProvider(private val source: UserSource) : SearchProvider {
     override val id = source.id
     override val name = source.name
-    override val url = UrlRules.hostOf(source.url)
+    override val url = UrlRules.hostOf(source.url) + if (UrlRules.needsInsecureConsent(source.url)) ", not encrypted" else ""
     override val supportedCategories: Set<Category> = setOf(Category.All)
     override val enabledByDefault = true
 
     override suspend fun search(query: String, category: Category): List<Torrent> {
         val templated = source.url.contains("{q}")
         val address = if (templated) source.url.trim().replace("{q}", FeedParser.encode(query)) else source.url.trim()
-        val items = FeedParser.parseFeed(Http.getText(address), name)
+        val items = FeedParser.parseFeed(Http.getText(address, source.allowInsecure), name, source.allowInsecure)
         return if (templated) items else FeedParser.filterByQuery(items, query)
     }
 }

@@ -35,10 +35,10 @@ class SearchModel(val manager: SearchManager, private val prefs: SharedPreferenc
     val providers: List<SearchProvider> get() = manager.providers(userSources)
 
     /** Returns an error message, or null when the source was added. */
-    fun addSource(name: String, type: SourceType, url: String, apiKey: String): String? {
-        SourceStore.validate(name, url)?.let { return it }
+    fun addSource(name: String, type: SourceType, url: String, apiKey: String, allowInsecure: Boolean): String? {
+        SourceStore.validate(name, url, allowInsecure)?.let { return it }
         if (userSources.size >= SourceStore.MAX_SOURCES) return "You can add at most ${SourceStore.MAX_SOURCES} sources."
-        val next = userSources + UserSource(SourceStore.newId(), name.trim(), type, url.trim(), apiKey.trim())
+        val next = userSources + UserSource(SourceStore.newId(), name.trim(), type, url.trim(), apiKey.trim(), allowInsecure && UrlRules.needsInsecureConsent(url))
         userSources = next
         prefs.edit().putString(SOURCES_KEY, SourceStore.encode(next)).apply()
         return null
@@ -130,6 +130,7 @@ fun SearchScreen(
         var addUrl by remember { mutableStateOf("") }
         var addKey by remember { mutableStateOf("") }
         var addType by remember { mutableStateOf(SourceType.Torznab) }
+        var addInsecure by remember { mutableStateOf(false) }
         var addMessage by remember { mutableStateOf("") }
         Button(onClick = { showAdd = !showAdd }) { Text(if (showAdd) "Close" else "Add a source") }
         if (showAdd) {
@@ -159,12 +160,24 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (UrlRules.needsInsecureConsent(addUrl)) {
+                Text(
+                    "Warning: this address is not encrypted (http://). Anyone on the same network, such as public wifi " +
+                        "or your mobile carrier, could read your searches, the results and any API key you enter. " +
+                        "Do not use a key or password that you also use anywhere else.",
+                )
+                Row {
+                    Checkbox(checked = addInsecure, onCheckedChange = { addInsecure = it })
+                    Text("I understand and accept this risk for this source")
+                }
+            }
             Button(onClick = {
-                val err = model.addSource(addName, addType, addUrl, if (addType == SourceType.Torznab) addKey else "")
+                val err = model.addSource(addName, addType, addUrl, if (addType == SourceType.Torznab) addKey else "", addInsecure)
                 if (err == null) {
                     addName = ""
                     addUrl = ""
                     addKey = ""
+                    addInsecure = false
                     addMessage = "Source added."
                     showAdd = false
                 } else {

@@ -17,9 +17,11 @@ import javax.xml.parsers.DocumentBuilderFactory
 object FeedParser {
     private const val MAX_RESULTS = 100
 
-    fun parseTorznab(xml: String, providerName: String): List<Torrent> = parse(xml, providerName, torznab = true)
+    fun parseTorznab(xml: String, providerName: String, allowPlainHttp: Boolean = false): List<Torrent> =
+        parse(xml, providerName, torznab = true, allowPlainHttp = allowPlainHttp)
 
-    fun parseFeed(xml: String, providerName: String): List<Torrent> = parse(xml, providerName, torznab = false)
+    fun parseFeed(xml: String, providerName: String, allowPlainHttp: Boolean = false): List<Torrent> =
+        parse(xml, providerName, torznab = false, allowPlainHttp = allowPlainHttp)
 
     /** Keeps entries whose name contains every search word (used for feeds that cannot search by themselves). */
     fun filterByQuery(list: List<Torrent>, query: String): List<Torrent> {
@@ -30,7 +32,7 @@ object FeedParser {
 
     fun encode(text: String): String = URLEncoder.encode(text, "UTF-8")
 
-    private fun parse(xml: String, providerName: String, torznab: Boolean): List<Torrent> {
+    private fun parse(xml: String, providerName: String, torznab: Boolean, allowPlainHttp: Boolean): List<Torrent> {
         // Feeds never need a DOCTYPE; refusing it also rules out entity tricks.
         if (xml.contains("<!DOCTYPE", ignoreCase = true) || xml.contains("<!ENTITY", ignoreCase = true)) {
             throw IOException("The feed was rejected because it contains a DOCTYPE.")
@@ -59,7 +61,7 @@ object FeedParser {
             for (i in 0 until nodes.length) {
                 if (out.size >= MAX_RESULTS) break
                 val el = nodes.item(i) as? Element ?: continue
-                itemToTorrent(el, providerName, torznab)?.let { out.add(it) }
+                itemToTorrent(el, providerName, torznab, allowPlainHttp)?.let { out.add(it) }
             }
         }
         return out
@@ -75,7 +77,7 @@ object FeedParser {
         return list
     }
 
-    private fun itemToTorrent(el: Element, providerName: String, torznab: Boolean): Torrent? {
+    private fun itemToTorrent(el: Element, providerName: String, torznab: Boolean, allowPlainHttp: Boolean): Torrent? {
         val kids = children(el)
         fun text(name: String): String? = kids.firstOrNull { it.nodeName == name }?.textContent?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -139,6 +141,7 @@ object FeedParser {
             magnetUri = magnet,
             torrentFileUrl = fileUrl,
             note = text("jackettindexer"),
+            allowPlainHttp = allowPlainHttp,
         )
     }
 

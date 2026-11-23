@@ -23,6 +23,8 @@ data class Torrent(
     val torrentFileUrl: String?,
     /** Free text shown under the result, e.g. "1,234 downloads". */
     val note: String?,
+    /** True when the user accepted the risk of unencrypted http:// for the source this result came from. */
+    val allowPlainHttp: Boolean = false,
 )
 
 /** A source of search results. Any exception thrown from [search] is caught and shown as that provider's error. */

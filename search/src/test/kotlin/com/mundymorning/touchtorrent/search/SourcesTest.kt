@@ -23,6 +23,10 @@ class SourcesTest {
         assertNotNull(SourceStore.validate("X", ""))
         assertNotNull(SourceStore.validate("X", "ftp://example.org/feed"))
         assertNotNull(SourceStore.validate("X", "http://example.org/feed"))
+        assertNull(SourceStore.validate("X", "http://example.org/feed", allowInsecure = true))
+        assertTrue(UrlRules.needsInsecureConsent("http://example.org/feed"))
+        assertFalse(UrlRules.needsInsecureConsent("http://192.168.1.5/feed"))
+        assertFalse(UrlRules.needsInsecureConsent("https://example.org/feed"))
         assertNotNull(SourceStore.validate("X".repeat(61), "https://example.org/feed"))
     }
 }
