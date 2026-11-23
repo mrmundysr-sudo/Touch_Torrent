@@ -64,6 +64,10 @@
 - This repository contains only providers for legal sources.
 - **Proposed** (not approved, not built): an editable source list with checked legal presets (Internet Archive; Academic Torrents and Linux distribution feeds after their APIs are checked); user-added sources in Torznab or RSS/Atom form with add/edit/disable/remove and a legal-use notice; a provider registry; Hugging Face over HTTPS as a separate scope item.
 
+## DEC-012 — Working agreement: sensitive discussions stay in chat
+- Status: Approved by owner (chat, 2026-11-22)
+- Decision: discussions about store policy, legal risk or distribution strategy are held in the chat only. They are not written into this repository, its docs, commit messages, work reports or the app. The repository records only neutral outcomes (what was decided and what was built), in plain technical wording.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
