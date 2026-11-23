@@ -38,3 +38,27 @@ will require an expanded adapter. Source updates are manual: remove the old sour
 the replacement. A zero-match test cannot establish that selectors work, so cannot enable Save.
 HTTPS redirects are checked on each hop. A definition's search host is visible before the first
 search; do not import definitions from untrusted people.
+
+## Version 2 — JSON APIs and deferred magnets
+
+Version 1 definitions remain supported unchanged. Version 2 uses `schemaVersion: 2` and
+`format: "html"` (default) or `"json"`. For JSON, `results` is `$` for a root array or a simple
+dotted object path such as `data.items`. `title`, `magnet`, `torrent`, `details`, `infoHash`,
+`sizeBytes`, `seeders`, `peers` and `uploadDate` are field paths relative to each object.
+Numeric fields accept numeric strings; size is bytes, uploadDate is epoch seconds. A valid
+40-character hex `infoHash` creates a BitTorrent magnet. `emptyResultTitle` optionally names
+a provider's explicit no-results sentinel. Missing arrays/malformed mappings produce errors.
+
+For HTML, `details` selects a link and `detailMagnet` selects the magnet link on that page.
+This also works for JSON rows containing a `details` URL field. Only same-host HTTPS details
+URLs are eligible for deferred lookup. Search does not fetch every detail page; Download or
+Choose files retrieves the selected magnet. The source-import test verifies one deferred result
+before Save becomes available.
+
+Ready-to-import files: `provider-examples/torrentscsv.json`, `piratebay.json`, `linuxtracker.json`,
+and `1337x.json`. These use the endpoints/selectors from the restored adapters, with distinct
+imported display names to distinguish them from built-ins. 1337x may return HTTP 403.
+No browser challenge or login support. These files do not add themselves automatically.
+
+Version 2 supersedes the version 1 limitations above concerning JSON parsing and detail-page
+lookup; pagination, automatic category mappings and HTML size/seed extraction remain unsupported.

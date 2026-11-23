@@ -100,7 +100,7 @@ fun AddSourcePanel(model: SearchModel) {
             definition?.let { d ->
                 Text("Source: ${d.name}")
                 Text("Search website: ${d.searchUrl.replace("{q}", "…")}")
-                Text("This source reads links on search-result pages. Sites requiring login, JavaScript or a browser challenge are not supported.")
+                Text("Supports HTML or JSON searches and magnet lookup on details pages. Login, JavaScript and browser challenges are not supported.")
                 OutlinedTextField(value = testQuery, onValueChange = { testQuery = it; preview = null }, enabled = !busy,
                     label = { Text("Test search words") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = !busy && testQuery.isNotBlank(), onClick = {
@@ -109,7 +109,12 @@ fun AddSourcePanel(model: SearchModel) {
                         busy = true; message = "Testing search..."
                         try {
                             val p = WebsiteProvider(UserSource("preview", d.name, SourceType.Website, d.searchUrl, "", definition = d.json()))
-                            preview = withTimeout(25_000) { p.search(testQuery.trim(), Category.All) }
+                            preview = withTimeout(25_000) {
+                                val results = p.search(testQuery.trim(), Category.All)
+                                // Verify one deferred link as well as the search layout before allowing Save.
+                                results.firstOrNull { it.downloadPageUrl != null }?.let { WebsiteProvider.resolve(it) }
+                                results
+                            }
                             message = "Found ${preview?.size ?: 0} result(s). Review the sample, then save this source."
                         } catch (e: kotlinx.coroutines.TimeoutCancellationException) { message = "Search timed out. Try again." }
                         catch (e: CancellationException) { throw e }

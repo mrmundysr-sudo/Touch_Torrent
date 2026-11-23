@@ -35,7 +35,7 @@ class WebsiteProviderTest {
         listOf(raw.replace("https://", "http://"), raw.replace("{q}", "query"),
             raw.replace("https://example.org", "https://{q}.example.org"),
             raw.replace("https://example.org", "https://user:pass@example.org"),
-            raw.replace("\".result\"", "\"[\""), raw.replace("\"schemaVersion\":1", "\"schemaVersion\":2"),
+            raw.replace("\".result\"", "\"[\""), raw.replace("\"schemaVersion\":1", "\"schemaVersion\":3"),
             raw.replace("\"schemaVersion\":1", "\"script\":\"code\",\"schemaVersion\":1"),
             "x".repeat(WebsiteDefinition.MAX_BYTES + 1)).forEach {
             assertTrue(runCatching { WebsiteDefinition.parse(it) }.isFailure)

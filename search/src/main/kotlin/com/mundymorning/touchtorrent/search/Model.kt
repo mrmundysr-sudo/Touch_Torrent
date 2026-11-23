@@ -27,6 +27,8 @@ data class Torrent(
     val allowPlainHttp: Boolean = false,
     /** Built-in providers may resolve their magnet from this details page on selection. */
     val downloadPageUrl: String? = null,
+    /** CSS selector supplied by an imported definition for deferred magnet retrieval. */
+    val downloadMagnetSelector: String? = null,
 )
 
 /** A source of search results. Any exception thrown from [search] is caught and shown as that provider's error. */

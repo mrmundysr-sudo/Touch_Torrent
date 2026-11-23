@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "name": "The Pirate Bay (imported)",
+  "format": "json",
+  "searchUrl": "https://apibay.org/q.php?q={q}&cat=0",
+  "results": "$",
+  "title": "name",
+  "infoHash": "info_hash",
+  "sizeBytes": "size",
+  "seeders": "seeders",
+  "peers": "leechers",
+  "uploadDate": "added",
+  "emptyResultTitle": "No results returned"
+}

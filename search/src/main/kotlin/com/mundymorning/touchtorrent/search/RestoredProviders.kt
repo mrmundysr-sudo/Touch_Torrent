@@ -15,6 +15,7 @@ object RestoredProviders {
 
     /** Detail pages are fetched only after a download/file-selection tap, never for every search result. */
     suspend fun resolve(t: Torrent): Torrent {
+        if (t.downloadMagnetSelector != null) return WebsiteProvider.resolve(t)
         val address = t.downloadPageUrl ?: return t
         return withContext(Dispatchers.IO) {
             val host = java.net.URI(address).host

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "name": "TorrentsCSV (imported)",
+  "format": "json",
+  "searchUrl": "https://torrents-csv.com/service/search?q={q}",
+  "results": "torrents",
+  "title": "name",
+  "infoHash": "infohash",
+  "sizeBytes": "size_bytes",
+  "seeders": "seeders",
+  "peers": "leechers",
+  "uploadDate": "created_unix"
+}

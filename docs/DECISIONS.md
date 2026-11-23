@@ -84,3 +84,8 @@ Package ID; minimum Android version; provider reliability; dependency versions; 
 - Approved by owner in chat, 2026-11-22: add the previously discussed LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay sources to this development fork.
 - Selectable built-in providers enabled initially, retaining existing source controls, feeds and definition imports.
 - Adapt upstream endpoints/selectors to the app's result model; resolve detail-page magnets only on selection.
+
+## DEC-015 — Extend imported source definitions
+- Approved by owner in chat, 2026-11-23: add JSON API parsing and deferred details-page magnet retrieval to user-imported sources and deliver an APK.
+- Version 2 adds HTML/JSON formats, simple dotted JSON field mappings, info-hash magnet construction and same-host details selectors. Version 1 stays readable.
+- Import testing checks one deferred details page before Save; no JavaScript, login or browser-challenge solver added.
