@@ -53,6 +53,11 @@
 - Decision: Touch Torrent has no user accounts or login. Search, magnet and .torrent downloads and the file manager work without one, and the app has no required backend. Items that need an Internet Archive login (access-restricted) are hidden from search.
 - **Proposed** (not approved, not built): optional per-provider login (e.g. a private tracker or the user's own archive.org account), off by default, credentials in Android encrypted storage.
 
+## DEC-010 — Search is not held back by wifi-only
+- Status: Approved by owner (chat, 2026-11-22: "No always works")
+- Decision: search and fetching a .torrent file for the file picker always work, on wifi or mobile data. Wifi-only applies to torrent transfers (download and upload). The setting's label should say so (change not yet built).
+- Search providers: keep the Internet Archive as the only provider for now. Adding others is under discussion with the owner (see KI-008); nothing is approved.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
