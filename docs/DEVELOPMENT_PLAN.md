@@ -46,7 +46,7 @@ Demonstrate search-to-download, file selection, background operation, pause/resu
 - [ ] Sequential downloading and basic preview/playback of supported media with buffering status.
 - [ ] Safe movement of completed downloads and storage-location changes.
 - [ ] Tracker management, peer details, connection limits and supported proxy/IP-filter settings.
-- [ ] Optional Torznab connections to the user's Jackett or Prowlarr instance.
+- [x] Optional Torznab connections to the user's Jackett or Prowlarr instance (slice 18, CI only; not tested against a real feed).
 - [ ] Result deduplication, provider timeouts, cancellation and partial results.
 - [ ] Exportable diagnostics with credentials/sensitive information redacted.
 - [ ] Improved battery, connectivity and interrupted-transfer handling.
