@@ -48,6 +48,11 @@
 - Evidence: mrmundysr-sudo/Touch_File_Manager (read-only inspection, 1 commit 1a87c15) is a 196-line prototype, package `com.example.filemanager`, built on MANAGE_EXTERNAL_STORAGE (rejected in DEC-005), no file actions, and its README states Android blocks /Android/data even with that permission, which is where Touch Torrent downloads live. The central registry (Touch-Modules `registry/components.json`, commit 3f4e5ed) lists no components yet, so there was nothing to reuse.
 - Not decided: copy vs move defaults, document provider timing (see open questions).
 
+## DEC-009 — No app login in Phase 1
+- Status: Approved by owner (chat, 2026-11-22: "Agreed please continue")
+- Decision: Touch Torrent has no user accounts or login. Search, magnet and .torrent downloads and the file manager work without one, and the app has no required backend. Items that need an Internet Archive login (access-restricted) are hidden from search.
+- **Proposed** (not approved, not built): optional per-provider login (e.g. a private tracker or the user's own archive.org account), off by default, credentials in Android encrypted storage.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
