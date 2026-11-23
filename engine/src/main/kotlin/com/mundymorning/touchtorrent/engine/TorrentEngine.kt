@@ -147,6 +147,12 @@ class TorrentEngine(
         }
         if (!h.isValid) return
         val hash = h.infoHash().toString()
+        try {
+            val trackers = h.trackers().map { it.url() }
+            log?.invoke("added ${hash.take(8)}: ${trackers.size} tracker(s) ${trackers.take(3)}, ${h.urlSeeds().size} web seed(s)")
+        } catch (t: Throwable) {
+            log?.invoke("could not list trackers: ${t.javaClass.simpleName}")
+        }
         if (pendingPause.remove(hash)) {
             h.unsetFlags(TorrentFlags.AUTO_MANAGED)
             h.pause()
@@ -445,12 +451,6 @@ class TorrentEngine(
         if (wanted > available) throw InsufficientSpaceException(wanted, available)
 
         val info = TorrentInfo.bdecode(metadata.torrentBytes)
-        try {
-            val trackers = info.trackers().map { it.url() }
-            log?.invoke("torrent has ${trackers.size} tracker(s) ${trackers.take(3)} and ${info.webSeeds().size} web seed(s)")
-        } catch (t: Throwable) {
-            log?.invoke("could not list trackers: ${t.javaClass.simpleName}")
-        }
         val priorities = Array(info.numFiles()) { i ->
             if (selectedFileIndexes == null || i in selectedFileIndexes) Priority.DEFAULT else Priority.IGNORE
         }
