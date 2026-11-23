@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 rootProject.name = "Touch Torrent"
 include(":app")
 include(":engine")
+include(":search")

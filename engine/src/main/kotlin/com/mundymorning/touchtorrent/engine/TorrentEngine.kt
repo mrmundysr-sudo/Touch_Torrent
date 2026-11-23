@@ -497,6 +497,7 @@ class TorrentEngine(
     }
 
     fun pause(infoHash: String) {
+        log?.invoke("user: pause ${infoHash.take(8)}")
         keepSeeding.remove(infoHash)
         updateSaved(infoHash) { it.copy(paused = true, keepSeeding = false) }
         withHandle(infoHash) { h ->
@@ -546,6 +547,7 @@ class TorrentEngine(
 
     /** Removes the transfer from the session; downloaded files stay unless [deleteFiles] is true. */
     fun remove(infoHash: String, deleteFiles: Boolean) {
+        log?.invoke("user: remove ${infoHash.take(8)} deleteFiles=$deleteFiles")
         synchronized(savedLock) { saved.remove(infoHash) }
         store?.delete(infoHash)
         pendingPause.remove(infoHash)

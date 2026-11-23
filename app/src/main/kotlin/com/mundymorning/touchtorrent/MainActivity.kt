@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,14 @@ import com.mundymorning.touchtorrent.engine.EngineInfo
 import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
 import com.mundymorning.touchtorrent.engine.TransferState
+import com.mundymorning.touchtorrent.search.Http
+import com.mundymorning.touchtorrent.search.InternetArchive
+import com.mundymorning.touchtorrent.search.SearchManager
+import com.mundymorning.touchtorrent.search.SearchModel
+import com.mundymorning.touchtorrent.search.SearchScreen
+import com.mundymorning.touchtorrent.search.Torrent
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.withContext
 import java.io.File
 import com.mundymorning.touchtorrent.ui.theme.TouchTorrentTheme
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +70,19 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val engine = EngineHolder.engine
 
+    private var tab by mutableIntStateOf(0)
+
+    /** Handed to the Transfers screen by search results and by open/share intents. */
+    private var incomingMagnet by mutableStateOf<String?>(null)
+    private var incomingMetadata by mutableStateOf<TorrentMetadata?>(null)
+    private var incomingStatus by mutableStateOf<String?>(null)
+
+    private val searchModel by lazy { SearchModel(SearchManager(listOf(InternetArchive()))) }
+    private val notificationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val downloadDir get() = File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Breadcrumbs.add(this, "activity create")
@@ -68,19 +90,147 @@ class MainActivity : ComponentActivity() {
         val version = EngineInfo.libtorrentVersion()
         setContent {
             TouchTorrentTheme {
-                var tab by rememberSaveable { mutableStateOf(0) }
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { tab = 0 }) { Text(if (tab == 0) "● Transfers" else "Transfers") }
                         Button(onClick = { tab = 1 }) { Text(if (tab == 1) "● Files" else "Files") }
+                        Button(onClick = { tab = 2 }) { Text(if (tab == 2) "● Search" else "Search") }
                     }
                     Box(Modifier.weight(1f)) {
                         // Both screens stay composed so a fetched magnet or typed link survives switching tabs.
                         Box(if (tab == 0) Modifier.fillMaxSize() else Modifier.size(0.dp)) { MetadataScreen(version) }
                         if (tab == 1) FilesScreen(File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent"), engine)
+                        if (tab == 2) {
+                            val prefs = remember { getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE) }
+                            SearchScreen(searchModel, prefs, ::startDownloadFromResult, ::chooseFilesForResult)
+                        }
                     }
                 }
             }
+        }
+        handleIncoming(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncoming(intent)
+    }
+
+    private fun requestNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun startService() =
+        ContextCompat.startForegroundService(this, Intent(this, TorrentService::class.java))
+
+    /** Search result button: downloads all files (magnet link, or the provider's .torrent file). */
+    private suspend fun startDownloadFromResult(t: Torrent): String {
+        requestNotificationsIfNeeded()
+        return try {
+            val magnet = t.magnetUri
+            val fileUrl = t.torrentFileUrl
+            when {
+                magnet != null -> {
+                    withContext(Dispatchers.IO) { engine.addMagnet(magnet, downloadDir) }
+                }
+                fileUrl != null -> {
+                    val bytes = Http.getBytes(fileUrl)
+                    val md = engine.parseTorrentBytes(bytes)
+                    withContext(Dispatchers.IO) { engine.addTransfer(md, downloadDir, null) }
+                }
+                else -> return "This result has no magnet link or torrent file."
+            }
+            Breadcrumbs.add(this, "search download ${t.id.take(24)}")
+            startService()
+            "Started: ${t.name}. See the Transfers tab."
+        } catch (e: InsufficientSpaceException) {
+            "Not enough free space (need ${e.neededBytes} B, have ${e.availableBytes} B)."
+        } catch (e: Exception) {
+            "Error: ${e.message}"
+        }
+    }
+
+    /** Search result button: opens the result's file list on the Transfers tab so files can be ticked. */
+    private suspend fun chooseFilesForResult(t: Torrent): String {
+        return try {
+            val fileUrl = t.torrentFileUrl
+            val magnet = t.magnetUri
+            when {
+                fileUrl != null -> {
+                    val md = engine.parseTorrentBytes(Http.getBytes(fileUrl))
+                    incomingMetadata = md
+                    tab = 0
+                    "Opened the file list for ${t.name} on the Transfers tab."
+                }
+                magnet != null -> {
+                    incomingMagnet = magnet
+                    tab = 0
+                    "Magnet link placed on the Transfers tab. Tap Fetch metadata there to see the files."
+                }
+                else -> "This result has no magnet link or torrent file."
+            }
+        } catch (e: Exception) {
+            "Error: ${e.message}"
+        }
+    }
+
+    /** Android open/share: magnet links, .torrent files and shared text are handed to the Transfers screen, never auto-started. */
+    private fun handleIncoming(intent: Intent?) {
+        intent ?: return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val data = intent.data ?: return
+                Breadcrumbs.add(this, "open intent ${data.scheme}")
+                if (data.scheme.equals("magnet", ignoreCase = true)) {
+                    incomingMagnet = data.toString()
+                    tab = 0
+                } else {
+                    loadTorrentFromUri(data)
+                }
+            }
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                @Suppress("DEPRECATION")
+                val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                Breadcrumbs.add(this, "share intent text=${text != null} stream=${stream != null}")
+                when {
+                    text != null && text.startsWith("magnet:", ignoreCase = true) -> {
+                        incomingMagnet = text
+                        tab = 0
+                    }
+                    stream != null -> loadTorrentFromUri(stream)
+                    else -> {
+                        incomingStatus = "The shared text is not a magnet link. A magnet link starts with \"magnet:?xt=urn:btih:\"."
+                        tab = 0
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadTorrentFromUri(uri: Uri) {
+        lifecycleScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    if (uri.scheme == "http" || uri.scheme == "https") {
+                        Http.getBytes(uri.toString())
+                    } else {
+                        val data = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalArgumentException("Could not open the file")
+                        if (data.size > 8_000_000) throw IllegalArgumentException("The file is too large to be a torrent file")
+                        data
+                    }
+                }
+                incomingMetadata = engine.parseTorrentBytes(bytes)
+            } catch (e: Exception) {
+                incomingStatus = "Could not read the torrent file: ${e.message}"
+            }
+            tab = 0
         }
     }
 
@@ -123,6 +273,30 @@ class MainActivity : ComponentActivity() {
         val networkNotice by engine.networkNotice.collectAsState()
         val saveDir = File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent")
 
+        val inMagnet = incomingMagnet
+        LaunchedEffect(inMagnet) {
+            if (inMagnet != null) {
+                magnet = inMagnet
+                status = "Magnet link received. Tap Start download (all files) or Fetch metadata (then choose files)."
+                incomingMagnet = null
+            }
+        }
+        val inMetadata = incomingMetadata
+        LaunchedEffect(inMetadata) {
+            if (inMetadata != null) {
+                metadata = inMetadata
+                status = "Loaded the torrent. Tick the files you want and tap Download selected files."
+                incomingMetadata = null
+            }
+        }
+        val inStatus = incomingStatus
+        LaunchedEffect(inStatus) {
+            if (inStatus != null) {
+                status = inStatus
+                incomingStatus = null
+            }
+        }
+
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
@@ -143,7 +317,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 15: quieter log)")
+            Text("Touch Torrent (milestone 2, slice 16: search, open/share)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->

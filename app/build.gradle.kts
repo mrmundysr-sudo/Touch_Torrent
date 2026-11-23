@@ -47,6 +47,7 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(project(":search"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
