@@ -17,7 +17,11 @@ object Http {
 
     /** Downloads at most [maxBytes] bytes; throws [IOException] on a non-200 answer or when the body is larger. */
     suspend fun getBytes(url: String, maxBytes: Int = MAX_FILE_BYTES): ByteArray = withContext(Dispatchers.IO) {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val parsed = URL(url)
+        if (parsed.protocol.equals("http", ignoreCase = true) && !UrlRules.isPrivateHost(parsed.host)) {
+            throw IOException("Plain http:// is only allowed for devices on your own network; use https://")
+        }
+        val conn = parsed.openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = CONNECT_TIMEOUT_MS
             conn.readTimeout = READ_TIMEOUT_MS

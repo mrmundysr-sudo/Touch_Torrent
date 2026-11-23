@@ -7,9 +7,19 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Runs a query against the enabled providers in parallel; one failing provider never hides the others. */
-class SearchManager(val providers: List<SearchProvider>) {
-    suspend fun search(query: String, category: Category, enabledIds: Set<String>): SearchOutcome = coroutineScope {
+/**
+ * Runs a query against the enabled providers in parallel; one failing provider never hides the others.
+ * [builtIns] ship with the app; the user's own sources are added on top by [providers].
+ */
+class SearchManager(val builtIns: List<SearchProvider>) {
+    fun providers(sources: List<UserSource>): List<SearchProvider> = ProviderRegistry.all(builtIns, sources)
+
+    suspend fun search(
+        query: String,
+        category: Category,
+        providers: List<SearchProvider>,
+        enabledIds: Set<String>,
+    ): SearchOutcome = coroutineScope {
         val active = providers.filter { it.id in enabledIds }
         val runs = active.map { p ->
             async(Dispatchers.IO) {

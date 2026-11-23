@@ -77,7 +77,12 @@ class MainActivity : ComponentActivity() {
     private var incomingMetadata by mutableStateOf<TorrentMetadata?>(null)
     private var incomingStatus by mutableStateOf<String?>(null)
 
-    private val searchModel by lazy { SearchModel(SearchManager(listOf(InternetArchive()))) }
+    private val searchModel by lazy {
+        SearchModel(
+            SearchManager(listOf(InternetArchive())),
+            getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE),
+        )
+    }
     private val notificationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -317,7 +322,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 17: search fixes)")
+            Text("Touch Torrent (milestone 2, slice 18: sources)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->

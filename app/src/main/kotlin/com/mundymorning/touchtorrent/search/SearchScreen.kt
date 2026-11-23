@@ -28,7 +28,28 @@ enum class SortBy(val label: String) {
 }
 
 /** Search state that survives switching tabs. */
-class SearchModel(val manager: SearchManager) {
+class SearchModel(val manager: SearchManager, private val prefs: SharedPreferences) {
+    /** Sources the user added; saved as soon as they change. */
+    var userSources by mutableStateOf(SourceStore.decode(prefs.getString(SOURCES_KEY, null)))
+        private set
+    val providers: List<SearchProvider> get() = manager.providers(userSources)
+
+    /** Returns an error message, or null when the source was added. */
+    fun addSource(name: String, type: SourceType, url: String, apiKey: String): String? {
+        SourceStore.validate(name, url)?.let { return it }
+        if (userSources.size >= SourceStore.MAX_SOURCES) return "You can add at most ${SourceStore.MAX_SOURCES} sources."
+        val next = userSources + UserSource(SourceStore.newId(), name.trim(), type, url.trim(), apiKey.trim())
+        userSources = next
+        prefs.edit().putString(SOURCES_KEY, SourceStore.encode(next)).apply()
+        return null
+    }
+
+    fun removeSource(id: String) {
+        val next = userSources.filterNot { it.id == id }
+        userSources = next
+        prefs.edit().putString(SOURCES_KEY, SourceStore.encode(next)).remove(PREF_PREFIX + id).apply()
+    }
+
     var query by mutableStateOf("")
     var category by mutableStateOf(Category.All)
     var sort by mutableStateOf(SortBy.BEST)
@@ -46,9 +67,10 @@ class SearchModel(val manager: SearchManager) {
 }
 
 private const val PREF_PREFIX = "search_provider_"
+private const val SOURCES_KEY = "search_user_sources"
 
 fun enabledProviderIds(model: SearchModel, prefs: SharedPreferences): Set<String> =
-    model.manager.providers.filter { prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }.map { it.id }.toSet()
+    model.providers.filter { prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }.map { it.id }.toSet()
 
 /**
  * Search tab: query, category, provider on/off, sorting, and per-result actions.
@@ -66,7 +88,7 @@ fun SearchScreen(
     val rowMessage = remember { mutableStateMapOf<String, String>() }
     val enabled = remember {
         mutableStateMapOf<String, Boolean>().also { m ->
-            model.manager.providers.forEach { m[it.id] = prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }
+            model.providers.forEach { m[it.id] = prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
@@ -87,8 +109,8 @@ fun SearchScreen(
                 }
             }
         }
-        Text("Providers")
-        model.manager.providers.forEach { p ->
+        Text("Sources")
+        model.providers.forEach { p ->
             Row {
                 Checkbox(checked = enabled[p.id] ?: p.enabledByDefault, onCheckedChange = {
                     enabled[p.id] = it
@@ -96,7 +118,61 @@ fun SearchScreen(
                 })
                 Text("${p.name} (${p.url})")
             }
+            if (p.id.startsWith(SourceStore.USER_ID_PREFIX)) {
+                Button(onClick = {
+                    model.removeSource(p.id)
+                    enabled.remove(p.id)
+                }) { Text("Remove ${p.name}") }
+            }
         }
+        var showAdd by remember { mutableStateOf(false) }
+        var addName by remember { mutableStateOf("") }
+        var addUrl by remember { mutableStateOf("") }
+        var addKey by remember { mutableStateOf("") }
+        var addType by remember { mutableStateOf(SourceType.Torznab) }
+        var addMessage by remember { mutableStateOf("") }
+        Button(onClick = { showAdd = !showAdd }) { Text(if (showAdd) "Close" else "Add a source") }
+        if (showAdd) {
+            Text("Only add sources for content you have the right to download. You are responsible for the sources you add.")
+            Row {
+                SourceType.values().forEach { t ->
+                    Button(onClick = { addType = t }) { Text(if (addType == t) "● ${t.label}" else t.label) }
+                }
+            }
+            OutlinedTextField(
+                value = addName,
+                onValueChange = { addName = it },
+                label = { Text("Name") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = addUrl,
+                onValueChange = { addUrl = it },
+                label = { Text(if (addType == SourceType.Torznab) "Torznab address" else "Feed address (use {q} for the search words)") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (addType == SourceType.Torznab) {
+                OutlinedTextField(
+                    value = addKey,
+                    onValueChange = { addKey = it },
+                    label = { Text("API key (if the source needs one)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Button(onClick = {
+                val err = model.addSource(addName, addType, addUrl, if (addType == SourceType.Torznab) addKey else "")
+                if (err == null) {
+                    addName = ""
+                    addUrl = ""
+                    addKey = ""
+                    addMessage = "Source added."
+                    showAdd = false
+                } else {
+                    addMessage = err
+                }
+            }) { Text("Save source") }
+        }
+        if (addMessage.isNotEmpty()) Text(addMessage)
         Button(enabled = !model.loading, onClick = {
             val ids = enabledProviderIds(model, prefs)
             if (model.query.isBlank()) {
@@ -111,7 +187,7 @@ fun SearchScreen(
                 model.loading = true
                 model.message = "Searching..."
                 try {
-                    val o = model.manager.search(model.query.trim(), model.category, ids)
+                    val o = model.manager.search(model.query.trim(), model.category, model.providers, ids)
                     model.outcome = o
                     model.message = "${o.results.size} result(s) from ${o.searched.joinToString()}."
                 } catch (e: Exception) {

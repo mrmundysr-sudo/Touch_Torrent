@@ -19,4 +19,5 @@ android {
 dependencies {
     // Search module: providers, result model and the search manager. No UI, no torrent engine code here.
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.junit)
 }
