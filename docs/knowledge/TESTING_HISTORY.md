@@ -230,3 +230,9 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Network probes here returned 200 for LinuxTracker, TorrentsCSV, Nyaa and apibay.org, 403 for 1337x. Actual LinuxTracker/Nyaa HTML matched the restored selectors; one LinuxTracker details page contained a magnet.
 - Retrieved CI artifact Touch-Torrent-debug-76 (14790317966), verified published ZIP digest and APK package/signature/launch/dex/size with shared delivery tooling. Not device-tested.
 - Next: source toggles, search, permitted download and Choose files on phone; 1337x may remain blocked. See reports/2026-11-23-restored-search-providers.md.
+
+## 2026-11-23 UTC — Version 2 imported source definitions
+- Source 1d3b5f6, CI run 45115823393 (#78): search unit tests executed successfully, APK assembly and validation passed.
+- New fixtures cover JSON arrays/paths and numeric fields, explicit empty sentinel, invalid responses/hashes, same-host deferred detail links, magnet extraction and v1/v2 round trips.
+- Retrieved CI artifact Touch-Torrent-debug-78, ID 14792080083; published ZIP digest matched and APK revalidated via shared delivery tooling. Not device-tested.
+- Owner device next: import a JSON definition; test/save; download a permitted result; import LinuxTracker details definition and check Choose files/Download. 1337x may return 403.

@@ -30,3 +30,11 @@ Definitions describe static HTML result pages with direct download links. No wor
 - LinuxTracker/1337x resolve detail-page magnets on Download/Choose files. Four source endpoints/layouts responded in environment checks; 1337x returned HTTP 403. No browser challenge solver added.
 - Existing imports, feeds and other built-ins preserved. Source remains claude/phone-provider-imports; PR #1; no merge/release.
 - Read reports/2026-11-23-restored-search-providers.md for evidence and next device checks.
+
+## Follow-up — version 2 imported sources
+- Latest application source: 1d3b5f69b5339767c02e78508b84fd8851bef19e on claude/phone-provider-imports.
+- CI run 45115823393 (#78) succeeded; search tests, APK assembly and validation passed. Artifact Touch-Torrent-debug-78, ID 14792080083; retrieved and revalidated.
+- Imported definitions now support JSON API mappings/info hashes and deferred same-host details-page magnets. Both download actions support the new path. Import test checks one deferred magnet before Save.
+- Version 1 compatible; built-ins/feeds retained. Four version 2 example files in docs/provider-examples.
+- Device tests pending; 1337x may remain blocked. No homepage autodetection, login, JavaScript or challenge solver.
+- No merge/release. Work report: docs/knowledge/reports/2026-11-23-imported-json-and-details.md.

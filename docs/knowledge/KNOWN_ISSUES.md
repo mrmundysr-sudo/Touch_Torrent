@@ -73,3 +73,7 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - Network/layout probes here succeeded for four; 1337x returned HTTP 403 and may require a browser challenge the app cannot solve.
 - Parser fixtures cover five adapters. Actual Android search/download tests are pending, including deferred magnet lookup for LinuxTracker/1337x.
 - Existing KI-008's statement that the app ships only Internet Archive is historical; additional providers and user imports now exist on this branch.
+
+### KI-011 update — version 2 (source 1d3b5f6)
+- JSON API parsing and same-host deferred details-page magnets are now implemented and CI tested, superseding those original v1 limitations. Example definitions for four sites exist in docs/provider-examples.
+- User-imported paths still need Android device checks. Login, browser challenges, pagination and homepage autodetection remain unsupported.
