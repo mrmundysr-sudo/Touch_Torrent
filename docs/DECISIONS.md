@@ -58,6 +58,12 @@
 - Decision: search and fetching a .torrent file for the file picker always work, on wifi or mobile data. Wifi-only applies to torrent transfers (download and upload). The setting's label should say so (change not yet built).
 - Search providers: keep the Internet Archive as the only provider for now. Adding others is under discussion with the owner (see KI-008); nothing is approved.
 
+## DEC-011 — Distribution plan and positioning
+- Status: Approved by owner (chat, 2026-11-22: "Agreed") for the plan below; items marked Proposed are not approved.
+- Decision: aim first at the Google Play Store, with a direct APK from the owner's own website as the fallback. F-Droid is not a target. If the two channels differ they are separate, clearly labelled builds from the same code, never a hidden switch. The app is positioned for legal use (students, researchers, open data, Linux images, public-domain and open-licence media); store text, in-app wording and website text stay consistent with that. A short legal review is recommended before a store submission (Claude is not a lawyer).
+- This repository contains only providers for legal sources.
+- **Proposed** (not approved, not built): an editable source list with checked legal presets (Internet Archive; Academic Torrents and Linux distribution feeds after their APIs are checked); user-added sources in Torznab or RSS/Atom form with add/edit/disable/remove and a legal-use notice; a provider registry; Hugging Face over HTTPS as a separate scope item.
+
 ## Open questions
 Package ID; minimum Android version; provider reliability; dependency versions; metadata services and terms; final visuals; distribution and monetization.
 
