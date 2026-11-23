@@ -205,3 +205,7 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Blocked peer: `172.59.71.70:0 [port_filter]` is the phone's own external address with port 0, so the blocked-peer lines seen earlier are most likely invalid peer entries (ports 0 and 1) and not a real peer problem. Not proven for the earlier `ip_filter` lines.
 - Effect on KI-010: another Kiwix file downloaded normally, so the Kiwix path works in general; why the 200 MB `hermeneutics` file found no working peers is still unexplained (possibly a thin swarm).
 - Idea, not built: Kiwix's rules page lists `udp://tracker.openzim.org:6969/announce` as the tracker for catalog torrents; since the served .torrent has none, adding it for Kiwix results might find peers faster.
+
+### Correction and follow-up (22:51 screenshot)
+- The "about 95%" above was taken from the per-run byte counter, which restarts on resume. The real progress shown on screen was 80%.
+- At 22:51, about two minutes after the resume, the transfer was still at 80% with 0 peers, 0 seeds and 0 B/s. So after a pause/resume the DHT-only Kiwix torrent did not find peers again within that time. This supports trying the documented Kiwix tracker (not built, awaiting owner approval).
