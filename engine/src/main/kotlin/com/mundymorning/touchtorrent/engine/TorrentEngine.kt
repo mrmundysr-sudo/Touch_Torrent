@@ -61,13 +61,18 @@ class TorrentEngine(
         "DHT_OUTGOING_GET_PEERS", "DHT_GET_PEERS", "DHT_REPLY", "DHT_ANNOUNCE",
         // Peer connect/disconnect chatter fills the 600-line log in about 10 s once a swarm is active (KI-007).
         "PEER_CONNECT", "PEER_DISCONNECTED", "PEER_SNUBBED", "PEER_UNSNUBBED", "INCOMING_CONNECTION",
-        // Blocked-peer lines appeared in bursts on a healthy download (slice 21 device log); they are not actionable.
-        "PEER_BLOCKED",
     )
+    /** Blocked-peer alerts come in bursts; the first few and then every 25th are logged, with a running count. */
+    private val blockedCount = java.util.concurrent.atomic.AtomicInteger()
     private val alertLogger = object : AlertListener {
         override fun types(): IntArray? = null
         override fun alert(alert: Alert<*>) {
             val name = alert.type().toString()
+            if (name == "PEER_BLOCKED") {
+                val n = blockedCount.incrementAndGet()
+                if (n <= 5 || n % 25 == 0) log?.invoke("alert PEER_BLOCKED (#$n): ${alert.message().take(160)}")
+                return
+            }
             if (name in noisyAlerts || name.startsWith("BLOCK") || name.startsWith("SESSION_STATS")) return
             log?.invoke("alert $name: ${alert.message().take(160)}")
         }
@@ -440,6 +445,12 @@ class TorrentEngine(
         if (wanted > available) throw InsufficientSpaceException(wanted, available)
 
         val info = TorrentInfo.bdecode(metadata.torrentBytes)
+        try {
+            val trackers = info.trackers().map { it.url() }
+            log?.invoke("torrent has ${trackers.size} tracker(s) ${trackers.take(3)} and ${info.webSeeds().size} web seed(s)")
+        } catch (t: Throwable) {
+            log?.invoke("could not list trackers: ${t.javaClass.simpleName}")
+        }
         val priorities = Array(info.numFiles()) { i ->
             if (selectedFileIndexes == null || i in selectedFileIndexes) Priority.DEFAULT else Priority.IGNORE
         }
