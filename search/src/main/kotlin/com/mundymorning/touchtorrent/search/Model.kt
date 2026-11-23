@@ -3,7 +3,7 @@ package com.mundymorning.touchtorrent.search
 // The provider/result design follows prajwalch/TorrentSearch (MIT, Copyright (c) 2026 Prajwal Chapagain);
 // see THIRD_PARTY_NOTICES.md. This is an adapted, reduced version, not a copy of its source files.
 
-/** What kind of thing the user wants. Adult categories are intentionally not part of this version. */
+/** What kind of thing the user wants. */
 enum class Category { All, Anime, Apps, Books, Games, Movies, Music, Series, Other }
 
 /** One search result. Either [magnetUri] or [torrentFileUrl] (or both) lets the app start the download. */

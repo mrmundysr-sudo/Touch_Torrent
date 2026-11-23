@@ -13,7 +13,7 @@
 ## Changes made
 - `search/` (new module): `Model.kt` (Category, Torrent, SearchProvider, SearchOutcome, formatSize), `Http.kt` (HttpURLConnection GET with size limits), `InternetArchive.kt`, `SearchManager.kt`.
 - `app/.../search/SearchScreen.kt`, `MainActivity.kt` (third tab, hoisted tab and incoming state, `handleIncoming`, `onNewIntent`, result actions), `AndroidManifest.xml` (`singleTop`, VIEW filters for magnet, .torrent, SEND filters), `TorrentEngine.kt` (`user: pause` / `user: remove` log lines), `THIRD_PARTY_NOTICES.md`.
-- Decisions and tradeoffs: reduced re-implementation of TorrentSearch's design instead of vendoring its ktor/okhttp/Koin/Room/DataStore/Cloudflare stack (heavy, unverifiable here); only the Internet Archive provider, because TorrentSearch's scrapers cannot be verified from the sandbox (see KI-008); incoming links are never auto-started (data and wifi-only rules); adult category left out.
+- Decisions and tradeoffs: reduced re-implementation of TorrentSearch's design instead of vendoring its ktor/okhttp/Koin/Room/DataStore/Cloudflare stack (heavy, unverifiable here); only the Internet Archive provider, because TorrentSearch's scrapers cannot be verified from the sandbox (see KI-008); incoming links are never auto-started (data and wifi-only rules).
 - Reused patterns: none from the registry (empty).
 
 ## Tests and evidence
