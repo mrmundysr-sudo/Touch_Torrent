@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
 
     private val searchModel by lazy {
         SearchModel(
-            SearchManager(listOf(InternetArchive(), AcademicTorrents())),
+            SearchManager(listOf(InternetArchive(), AcademicTorrents(File(cacheDir, "catalogs")))),
             getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE),
         )
     }
@@ -332,7 +332,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 20: http links, Academic Torrents)")
+            Text("Touch Torrent (milestone 2, slice 21: Academic Torrents catalog)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->

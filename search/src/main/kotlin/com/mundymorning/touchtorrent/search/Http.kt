@@ -13,8 +13,8 @@ object Http {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
 
-    suspend fun getText(url: String, allowPlainHttp: Boolean = false): String =
-        String(getBytes(url, MAX_TEXT_BYTES, allowPlainHttp), Charsets.UTF_8)
+    suspend fun getText(url: String, allowPlainHttp: Boolean = false, maxBytes: Int = MAX_TEXT_BYTES): String =
+        String(getBytes(url, maxBytes, allowPlainHttp), Charsets.UTF_8)
 
     /** Downloads at most [maxBytes] bytes; throws [IOException] on a non-200 answer or when the body is larger. */
     suspend fun getBytes(url: String, maxBytes: Int = MAX_FILE_BYTES, allowPlainHttp: Boolean = false): ByteArray = withContext(Dispatchers.IO) {

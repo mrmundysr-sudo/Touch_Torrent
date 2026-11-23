@@ -57,6 +57,9 @@ class SearchModel(val manager: SearchManager, private val prefs: SharedPreferenc
     var outcome by mutableStateOf<SearchOutcome?>(null)
     var message by mutableStateOf("")
 
+    /** How many results are shown; "Show more" adds another page. */
+    var shown by mutableStateOf(PAGE_SIZE)
+
     fun sorted(list: List<Torrent>): List<Torrent> = when (sort) {
         SortBy.BEST -> list
         SortBy.SEEDERS -> list.sortedByDescending { it.seeders ?: -1 }
@@ -67,6 +70,7 @@ class SearchModel(val manager: SearchManager, private val prefs: SharedPreferenc
 }
 
 private const val PREF_PREFIX = "search_provider_"
+private const val PAGE_SIZE = 50
 private const val SOURCES_KEY = "search_user_sources"
 
 fun enabledProviderIds(model: SearchModel, prefs: SharedPreferences): Set<String> =
@@ -117,6 +121,19 @@ fun SearchScreen(
                     prefs.edit().putBoolean(PREF_PREFIX + p.id, it).apply()
                 })
                 Text("${p.name} (${p.url})")
+            }
+            if (p.canRefresh) {
+                Button(onClick = {
+                    scope.launch {
+                        rowMessage["refresh:" + p.id] = "Updating the catalog..."
+                        rowMessage["refresh:" + p.id] = try {
+                            p.refresh()
+                        } catch (e: Exception) {
+                            "Update failed: ${e.message}"
+                        }
+                    }
+                }) { Text("Update ${p.name} now") }
+                rowMessage["refresh:" + p.id]?.let { Text(it) }
             }
             if (p.id.startsWith(SourceStore.USER_ID_PREFIX)) {
                 Button(onClick = {
@@ -198,6 +215,7 @@ fun SearchScreen(
             }
             scope.launch {
                 model.loading = true
+                model.shown = PAGE_SIZE
                 model.message = "Searching..."
                 try {
                     val o = model.manager.search(model.query.trim(), model.category, model.providers, ids)
@@ -224,7 +242,8 @@ fun SearchScreen(
                     Button(onClick = { model.sort = s }) { Text(if (model.sort == s) "● ${s.label}" else s.label) }
                 }
             }
-            model.sorted(o.results).forEach { t ->
+            val allSorted = model.sorted(o.results)
+            allSorted.take(model.shown).forEach { t ->
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text(t.name)
                     Text(
@@ -249,6 +268,9 @@ fun SearchScreen(
                     }
                     rowMessage[t.id]?.let { Text(it) }
                 }
+            }
+            if (allSorted.size > model.shown) {
+                Button(onClick = { model.shown += PAGE_SIZE }) { Text("Show more (${allSorted.size - model.shown} more)") }
             }
         }
     }

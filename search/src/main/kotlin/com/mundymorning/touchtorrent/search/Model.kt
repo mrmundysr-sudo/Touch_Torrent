@@ -35,6 +35,13 @@ interface SearchProvider {
     val url: String
     val supportedCategories: Set<Category>
     val enabledByDefault: Boolean
+
+    /** True for a provider that keeps a saved copy of a catalog and can update it on request. */
+    val canRefresh: Boolean get() = false
+
+    /** Updates the saved copy now and returns a message for the user. Only called when [canRefresh] is true. */
+    suspend fun refresh(): String = ""
+
     suspend fun search(query: String, category: Category): List<Torrent>
 }
 
