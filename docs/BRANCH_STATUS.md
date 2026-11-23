@@ -22,3 +22,11 @@ Read docs/WEBSITE_SOURCES.md and docs/knowledge/reports/2026-11-23-website-sourc
 Verify on a phone: import file/link; reject invalid file; preview search; save; enable/disable/remove;
 restart and verify persistence; confirm existing feeds still search and downloads still work.
 Definitions describe static HTML result pages with direct download links. No working website preset is bundled.
+
+## Follow-up — restored built-in sources
+- Owner requested LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay directly in this fork; all five registered and initially enabled.
+- Latest application source / APK: 7282fa987c22e26f6f122f96e857bc9d933a0cfb, run 45112773847 (#76), success. Artifact Touch-Torrent-debug-76, ID 14790317966.
+- Tests, assembly and retrieved APK validation passed; no physical-device test yet.
+- LinuxTracker/1337x resolve detail-page magnets on Download/Choose files. Four source endpoints/layouts responded in environment checks; 1337x returned HTTP 403. No browser challenge solver added.
+- Existing imports, feeds and other built-ins preserved. Source remains claude/phone-provider-imports; PR #1; no merge/release.
+- Read reports/2026-11-23-restored-search-providers.md for evidence and next device checks.

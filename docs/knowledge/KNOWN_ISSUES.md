@@ -67,3 +67,9 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - Definitions are app-specific version 1 JSON; no automatic import of upstream site classes or Jackett definitions. No working site preset is bundled; the documentation template uses example.org.
 - A successful test with at least one result is required to save; choose known matching test words.
 - Source updates are remove/reimport. Existing source settings are preserved.
+
+## KI-012 — Restored provider reachability and device checks
+- Source 7282fa9 restores LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay.
+- Network/layout probes here succeeded for four; 1337x returned HTTP 403 and may require a browser challenge the app cannot solve.
+- Parser fixtures cover five adapters. Actual Android search/download tests are pending, including deferred magnet lookup for LinuxTracker/1337x.
+- Existing KI-008's statement that the app ships only Internet Archive is historical; additional providers and user imports now exist on this branch.

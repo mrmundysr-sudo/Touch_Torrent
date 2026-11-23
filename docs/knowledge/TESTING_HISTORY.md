@@ -223,3 +223,10 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Artifact Touch-Torrent-debug-74, ID 14789108512; APK was retrieved and revalidated with the shared delivery script. Original CI ZIP digest matched published SHA-256.
 - No device test yet. Check file/link imports, invalid files, test preview/save, restart persistence, disable/remove, existing RSS/Torznab and search-to-download.
 - Scope/limits and work evidence: reports/2026-11-23-website-source-imports.md and ../WEBSITE_SOURCES.md.
+
+## 2026-11-23 UTC — Five restored built-in search sites
+- Application source 7282fa9 on claude/phone-provider-imports. Run 45112773847 (#76) passed search-module tests, APK assembly and validation.
+- Fixtures cover the five adapters, invalid hashes, JSON numeric/string fields, empty results, detail-page deferral and challenge-page errors.
+- Network probes here returned 200 for LinuxTracker, TorrentsCSV, Nyaa and apibay.org, 403 for 1337x. Actual LinuxTracker/Nyaa HTML matched the restored selectors; one LinuxTracker details page contained a magnet.
+- Retrieved CI artifact Touch-Torrent-debug-76 (14790317966), verified published ZIP digest and APK package/signature/launch/dex/size with shared delivery tooling. Not device-tested.
+- Next: source toggles, search, permitted download and Choose files on phone; 1337x may remain blocked. See reports/2026-11-23-restored-search-providers.md.
