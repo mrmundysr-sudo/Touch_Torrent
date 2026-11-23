@@ -21,5 +21,5 @@ jobs:
       artifact_name: Touch-Torrent-debug-${{ github.run_number }}
       project_dir: "."
       java_version: "17"
-      tasks: "assembleDebug"
+      tasks: ":search:testDebugUnitTest assembleDebug"
       # No sdk_packages: AGP fetches the compileSdk platform (android-37.1) itself, as TorrentSearch's own CI relies on.

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "Example website (template only)",
+  "searchUrl": "https://example.org/search?q={q}",
+  "results": ".result",
+  "title": "a.title",
+  "magnet": "a[href^=magnet:]",
+  "torrent": "a.torrent",
+  "details": "a.title"
+}

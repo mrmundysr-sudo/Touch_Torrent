@@ -41,10 +41,11 @@ class FeedProvider(private val source: UserSource) : SearchProvider {
 /** Joins the providers that ship with the app and the sources the user added. */
 object ProviderRegistry {
     fun providerFor(source: UserSource): SearchProvider = when (source.type) {
+        SourceType.Website -> WebsiteProvider(source)
         SourceType.Torznab -> TorznabProvider(source)
         SourceType.Rss -> FeedProvider(source)
     }
 
     fun all(builtIns: List<SearchProvider>, sources: List<UserSource>): List<SearchProvider> =
-        builtIns + sources.map { providerFor(it) }
+        builtIns + sources.mapNotNull { runCatching { providerFor(it) }.getOrNull() }
 }

@@ -5,8 +5,9 @@ import org.json.JSONObject
 import java.net.URI
 import java.util.UUID
 
-/** The kinds of source a user can add. Both are standard feed formats, so no per-site code is needed. */
+/** The kinds of source a user can add. Website sources use imported, data-only definitions. */
 enum class SourceType(val label: String) {
+    Website("Website source"),
     Torznab("Torznab"),
     Rss("RSS/Atom feed"),
 }
@@ -23,6 +24,7 @@ data class UserSource(
     val apiKey: String,
     /** The user accepted that this http:// address is not encrypted. Only meaningful outside the local network. */
     val allowInsecure: Boolean = false,
+    val definition: String = "",
 )
 
 /** Saving, loading and checking the user's source list. */
@@ -42,7 +44,8 @@ object SourceStore {
                     .put("type", it.type.name)
                     .put("url", it.url)
                     .put("key", it.apiKey)
-                    .put("insecure", it.allowInsecure),
+                    .put("insecure", it.allowInsecure)
+                    .put("definition", it.definition),
             )
         }
         return arr.toString()
@@ -56,14 +59,17 @@ object SourceStore {
             (0 until arr.length()).mapNotNull { i ->
                 try {
                     val o = arr.getJSONObject(i)
-                    UserSource(
+                    val source = UserSource(
                         id = o.getString("id"),
                         name = o.getString("name"),
                         type = SourceType.valueOf(o.getString("type")),
                         url = o.getString("url"),
                         apiKey = o.optString("key", ""),
                         allowInsecure = o.optBoolean("insecure", false),
+                        definition = o.optString("definition", ""),
                     )
+                    if (source.type == SourceType.Website) WebsiteDefinition.parse(source.definition)
+                    source
                 } catch (e: Exception) {
                     null
                 }
@@ -79,8 +85,9 @@ object SourceStore {
         if (name.trim().length > 60) return "The name is too long (60 characters at most)."
         val u = url.trim()
         if (u.isEmpty()) return "Enter the address of the feed."
+        val checkUrl = u.replace("{q}", "test")
         val uri = try {
-            URI(u)
+            URI(checkUrl)
         } catch (e: Exception) {
             return "That is not a valid web address."
         }

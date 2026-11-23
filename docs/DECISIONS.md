@@ -73,3 +73,9 @@ Package ID; minimum Android version; provider reliability; dependency versions; 
 
 ## History
 2026-11-21: Initial project-specific decisions recorded. Future changes should append decisions and retain superseded history.
+
+## DEC-013 — On-device website definition imports
+- Approved by owner in chat, 2026-11-22: implement on a new branch.
+- Import data-only JSON provider definitions from an Android document or HTTPS link; review and test before saving.
+- Keep existing built-in sources, RSS/Atom and optional Torznab; put Jackett/Prowlarr under Advanced connections.
+- Version 1 supports static HTML search results with direct magnet or HTTPS torrent links. No remote executable plugins.

@@ -26,3 +26,8 @@ this permission notice shall be included in all copies or substantial portions o
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
 HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## jsoup
+- Dependency: org.jsoup:jsoup:1.24.1 (same version as inspected TorrentSearch upstream).
+- Copyright © Jonathan Hedley; MIT license: https://jsoup.org/license
+- Used to parse static HTML using data-only CSS selector definitions. No upstream provider implementations copied.
