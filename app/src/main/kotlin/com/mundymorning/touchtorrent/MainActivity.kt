@@ -112,7 +112,13 @@ class MainActivity : ComponentActivity() {
                         if (tab == 1) FilesScreen(File(getExternalFilesDir(null) ?: filesDir, "Touch Torrent"), engine)
                         if (tab == 2) {
                             val prefs = remember { getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE) }
-                            SearchScreen(searchModel, prefs, ::startDownloadFromResult, ::chooseFilesForResult)
+                            SearchScreen(
+                                searchModel,
+                                prefs,
+                                ::startDownloadFromResult,
+                                ::chooseFilesForResult,
+                                freeBytes = { (getExternalFilesDir(null) ?: filesDir).usableSpace },
+                            )
                         }
                     }
                 }
@@ -332,7 +338,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 21: Academic Torrents catalog)")
+            Text("Touch Torrent (milestone 2, slice 22: size confirmation, quieter log)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->

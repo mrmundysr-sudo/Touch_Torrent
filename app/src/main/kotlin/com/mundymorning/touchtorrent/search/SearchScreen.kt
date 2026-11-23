@@ -71,6 +71,9 @@ class SearchModel(val manager: SearchManager, private val prefs: SharedPreferenc
 
 private const val PREF_PREFIX = "search_provider_"
 private const val PAGE_SIZE = 50
+
+/** Downloads of everything in a result at or above this size ask for confirmation first (5 GB). */
+private const val BIG_DOWNLOAD_BYTES = 5L * 1024 * 1024 * 1024
 private const val SOURCES_KEY = "search_user_sources"
 
 fun enabledProviderIds(model: SearchModel, prefs: SharedPreferences): Set<String> =
@@ -87,9 +90,18 @@ fun SearchScreen(
     prefs: SharedPreferences,
     startDownload: suspend (Torrent) -> String,
     chooseFiles: suspend (Torrent) -> String,
+    /** Free space where downloads are saved, in bytes, or -1 if unknown. */
+    freeBytes: () -> Long = { -1L },
 ) {
     val scope = rememberCoroutineScope()
     val rowMessage = remember { mutableStateMapOf<String, String>() }
+    var confirm by remember { mutableStateOf<Torrent?>(null) }
+    val startNow: (Torrent) -> Unit = { x ->
+        scope.launch {
+            rowMessage[x.id] = "Working..."
+            rowMessage[x.id] = startDownload(x)
+        }
+    }
     val enabled = remember {
         mutableStateMapOf<String, Boolean>().also { m ->
             model.providers.forEach { m[it.id] = prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }
@@ -254,10 +266,8 @@ fun SearchScreen(
                     t.note?.let { Text(it) }
                     Row {
                         Button(onClick = {
-                            scope.launch {
-                                rowMessage[t.id] = "Working..."
-                                rowMessage[t.id] = startDownload(t)
-                            }
+                            val s = t.sizeBytes
+                            if (s != null && s >= BIG_DOWNLOAD_BYTES) confirm = t else startNow(t)
                         }) { Text("Download (all files)") }
                         Button(onClick = {
                             scope.launch {
@@ -267,6 +277,25 @@ fun SearchScreen(
                         }) { Text("Choose files") }
                     }
                     rowMessage[t.id]?.let { Text(it) }
+                    if (confirm?.id == t.id) {
+                        val size = t.sizeBytes ?: 0L
+                        val free = freeBytes()
+                        val fits = free < 0 || size <= free
+                        Text(
+                            "This download is ${formatSize(size)}" +
+                                (if (free >= 0) " and this phone has ${formatSize(free)} free." else ".") +
+                                (if (fits) " Download everything?" else " It will not fit. Free up space or use Choose files to pick part of it."),
+                        )
+                        Row {
+                            if (fits) {
+                                Button(onClick = {
+                                    confirm = null
+                                    startNow(t)
+                                }) { Text("Download anyway") }
+                            }
+                            Button(onClick = { confirm = null }) { Text("Cancel") }
+                        }
+                    }
                 }
             }
             if (allSorted.size > model.shown) {

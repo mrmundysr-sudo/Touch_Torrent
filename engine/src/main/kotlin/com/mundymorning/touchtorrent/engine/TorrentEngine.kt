@@ -61,6 +61,8 @@ class TorrentEngine(
         "DHT_OUTGOING_GET_PEERS", "DHT_GET_PEERS", "DHT_REPLY", "DHT_ANNOUNCE",
         // Peer connect/disconnect chatter fills the 600-line log in about 10 s once a swarm is active (KI-007).
         "PEER_CONNECT", "PEER_DISCONNECTED", "PEER_SNUBBED", "PEER_UNSNUBBED", "INCOMING_CONNECTION",
+        // Blocked-peer lines appeared in bursts on a healthy download (slice 21 device log); they are not actionable.
+        "PEER_BLOCKED",
     )
     private val alertLogger = object : AlertListener {
         override fun types(): IntArray? = null
