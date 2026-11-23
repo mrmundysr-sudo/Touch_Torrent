@@ -96,3 +96,12 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 
 ## 2026-11-22 — Slice 14 (CI only) — `5da673b`, CI run 45086008001
 - CI success, artifact `Touch-Torrent-debug-35` (31,198,949 bytes). Change: each transfer shows "WAITING FOR WIFI (mobile data is off in settings)" while the network rule holds the session; pasting a web address or other non-magnet text gives a plain error naming .torrent files. Not run on a device.
+
+## 2026-11-22 19:02 — Slice 14 (`Touch-Torrent-debug-35`): magnet downloads on the phone (owner log excerpt)
+- Owner log (19:02:39-19:02:51, excerpt only; the metadata-received and earlier lines had scrolled out of the 600-line log). The magnet for Ubuntu 26.04.1 (`5b1e0d98`) reached `state=DOWNLOADING` with `conn=151 peers=49 seeds=41 dhtNodes=227 down=56438213B` at 19:02:40, `down=114159414B` at 19:02:45, then the torrent was paused at 19:02:50 (all peers disconnected "torrent paused", `SAVE_RESUME_DATA ... resume data generated`, `TORRENT_PAUSED`) and `down=191777154B paused=true` at 19:02:51. The pause itself is not logged by the engine; it was most likely the owner's Pause tap (assumption).
+- Establishes: the magnet path works end to end up to downloading (peers found via DHT, about 190 MB downloaded at roughly 11-19 MB/s on this connection), pause stops all peers, and resume data is requested and generated on pause. Does NOT establish: restart recovery (not yet tried), the resume data content, or completion.
+- New finding: `TRACKER_ERROR ... https://torrent.ubuntu.com/announce ... init fail (BIO routines)` for both IPv4 and IPv6: libtorrent cannot start TLS for https trackers in this build, so https-only trackers are unusable (peers still came from DHT). Recorded as KI-007; not investigated.
+- Finding: peer connect/disconnect/snub alerts filled the 600-line log in about 10 s, hiding everything else. Fixed in slice 15.
+
+## 2026-11-22 — Slice 15 (CI only) — `607931c`, CI run 45086550951
+- CI success, artifact `Touch-Torrent-debug-37` (31,198,878 bytes). Change: PEER_CONNECT, PEER_DISCONNECTED, PEER_SNUBBED, PEER_UNSNUBBED and INCOMING_CONNECTION alerts are no longer written to the event log. Not run on a device.
