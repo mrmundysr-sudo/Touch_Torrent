@@ -50,6 +50,6 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 
 ## KI-008 — Search has one provider; TorrentSearch's site providers are not included (open, owner decision needed)
 - Search ships with the Internet Archive only (public catalog, documented API). Other TorrentSearch providers were read but not vendored: they cannot be verified from the build sandbox, they break when sites change, and several are Cloudflare-protected (needs a WebView solver this app does not have). The provider interface matches TorrentSearch's design so providers can be added one by one.
-- Needs: owner decision on which providers to add, plus a device check of each before it is enabled by default. The Internet Archive provider's real-device result fields are unverified (see TESTING_HISTORY slice 16).
+- Needs: owner decision on which providers to add , plus a device check of each before it is enabled by default. The Internet Archive provider's real-device result fields are unverified (see TESTING_HISTORY slice 16).
 - Slice 17: restricted archive.org items are filtered out; whether public items' torrent URLs (302 to a dn...archive.org host) download in the app is unverified (open until owner retests on -43).
 - Search requests are not blocked by the wifi-only rule (only transfers are): owner decided this stays (DEC-010). Still to do: make the wifi-only label say that search works on mobile data.
