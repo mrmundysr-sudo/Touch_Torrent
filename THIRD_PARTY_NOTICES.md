@@ -10,7 +10,7 @@ Keep this file and per-file headers current. An in-app "Open-source notices" scr
 ## TorrentSearch (toolchain reference; provider/result design adapted in the `:search` module)
 - Source: https://github.com/prajwalch/TorrentSearch @ f12ddea69b63f1eb6d97561e87cc192f4b4d1e62 (toolchain) and read at fb9e66cd137d4ed85284cae35aac1414b5b4fd57 (search layer design)
 - License: MIT, Copyright (c) 2026 Prajwal Chapagain
-- Reused: Gradle wrapper files and the version numbers in `gradle/libs.versions.toml`. The `:search` module (`search/`) re-implements TorrentSearch's `SearchProvider` interface, result model and parallel provider search in a reduced form with its own HTTP helper; no TorrentSearch source file is copied verbatim and none of its site providers (scrapers) are included yet.
+- Reused: Gradle wrapper files and the version numbers in `gradle/libs.versions.toml`. The `:search` module (`search/`) re-implements TorrentSearch's `SearchProvider` interface, result model and parallel provider search in a reduced form with its own HTTP helper; no TorrentSearch source file is copied verbatim the restored LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay providers adapt its endpoint layouts, selectors and category mappings in RestoredProviders.kt.
 
 ## Internet Archive (search provider)
 - Service: https://archive.org public advanced-search API, used by the `InternetArchive` provider in `:search`. Subject to the Internet Archive's terms of use; each item has its own license.
@@ -30,4 +30,4 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN 
 ## jsoup
 - Dependency: org.jsoup:jsoup:1.24.1 (same version as inspected TorrentSearch upstream).
 - Copyright © Jonathan Hedley; MIT license: https://jsoup.org/license
-- Used to parse static HTML using data-only CSS selector definitions. No upstream provider implementations copied.
+- Used to parse static HTML using data-only CSS selector definitions. Provider imports use original code; restored built-in site adapters are attributed above.

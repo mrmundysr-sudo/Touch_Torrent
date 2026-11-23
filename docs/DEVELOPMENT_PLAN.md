@@ -112,3 +112,7 @@ App package ID, minimum Android version, exact dependencies/provider availabilit
 - Preserve RSS/Atom and Torznab settings; make website imports the first option and Torznab advanced.
 - Implemented on `claude/phone-provider-imports`; CI and device verification tracked in branch handoff.
 - Definition schema and supported limitations: docs/WEBSITE_SOURCES.md.
+
+## Owner-authorized extension — restored built-in sources
+- Restore LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay on claude/phone-provider-imports.
+- Keep existing providers and imports. Verify parsers, build and download-resolution wiring; distinguish synthetic tests from live site/device verification.

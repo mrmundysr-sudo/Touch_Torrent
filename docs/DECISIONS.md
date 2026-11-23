@@ -79,3 +79,8 @@ Package ID; minimum Android version; provider reliability; dependency versions; 
 - Import data-only JSON provider definitions from an Android document or HTTPS link; review and test before saving.
 - Keep existing built-in sources, RSS/Atom and optional Torznab; put Jackett/Prowlarr under Advanced connections.
 - Version 1 supports static HTML search results with direct magnet or HTTPS torrent links. No remote executable plugins.
+
+## DEC-014 — Restore five built-in search providers
+- Approved by owner in chat, 2026-11-22: add the previously discussed LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay sources to this development fork.
+- Selectable built-in providers enabled initially, retaining existing source controls, feeds and definition imports.
+- Adapt upstream endpoints/selectors to the app's result model; resolve detail-page magnets only on selection.

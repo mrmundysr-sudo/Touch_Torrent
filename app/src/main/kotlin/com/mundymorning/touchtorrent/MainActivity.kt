@@ -54,6 +54,7 @@ import com.mundymorning.touchtorrent.engine.TransferState
 import com.mundymorning.touchtorrent.search.AcademicTorrents
 import com.mundymorning.touchtorrent.search.Http
 import com.mundymorning.touchtorrent.search.UrlRules
+import com.mundymorning.touchtorrent.search.RestoredProviders
 import com.mundymorning.touchtorrent.search.InternetArchive
 import com.mundymorning.touchtorrent.search.Kiwix
 import com.mundymorning.touchtorrent.search.SearchManager
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
     private val searchModel by lazy {
         SearchModel(
-            SearchManager(listOf(InternetArchive(), AcademicTorrents(File(cacheDir, "catalogs")), Kiwix())),
+            SearchManager(listOf(InternetArchive(), AcademicTorrents(File(cacheDir, "catalogs")), Kiwix()) + RestoredProviders.all()),
             getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE),
         )
     }
@@ -149,8 +150,9 @@ class MainActivity : ComponentActivity() {
     private suspend fun startDownloadFromResult(t: Torrent): String {
         requestNotificationsIfNeeded()
         return try {
-            val magnet = t.magnetUri
-            val fileUrl = t.torrentFileUrl
+            val resolved = RestoredProviders.resolve(t)
+            val magnet = resolved.magnetUri
+            val fileUrl = resolved.torrentFileUrl
             when {
                 magnet != null -> {
                     withContext(Dispatchers.IO) { engine.addMagnet(magnet, downloadDir) }
@@ -175,8 +177,9 @@ class MainActivity : ComponentActivity() {
     /** Search result button: opens the result's file list on the Transfers tab so files can be ticked. */
     private suspend fun chooseFilesForResult(t: Torrent): String {
         return try {
-            val fileUrl = t.torrentFileUrl
-            val magnet = t.magnetUri
+            val resolved = RestoredProviders.resolve(t)
+            val fileUrl = resolved.torrentFileUrl
+            val magnet = resolved.magnetUri
             when {
                 fileUrl != null -> {
                     val md = engine.parseTorrentBytes(Http.getBytes(fileUrl, allowPlainHttp = t.allowPlainHttp))
