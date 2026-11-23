@@ -131,3 +131,9 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Changes: query adds `AND NOT access-restricted-item:true` (sandbox WebFetch: drops that item, 2,844 matches remain); each result shows "Working..." then its own outcome directly below its buttons; HTTP errors name the host actually reached and add a hint for 401/403/404/429.
 - CI: success; artifact `Touch-Torrent-debug-43` (31,254,378 bytes). No APK was attached to the chat (the sandbox cannot download CI artifacts).
 - NOT verified: whether a public item (e.g. Ubuntu_8.10_portable_german, whose torrent URL answers 302 to a `dn...archive.org` host) downloads in the app. The 403 seen on non-restricted results is unexplained (redirect handling or User-Agent are untested guesses; the sandbox fetch tool returned only "[binary data]" for the redirect target). Owner to retest on -43 and send the per-result message if it still fails.
+
+## 2026-11-22 19:49 — Slice 17 (`Touch-Torrent-debug-43`): Choose files works on a search result (owner screenshots)
+- Device: Galaxy S26 Ultra, on mobile data, wifi-only on. Header shows "slice 17: search fixes", so build -43 was running.
+- Result: after Choose files on an Internet Archive result, the Transfers tab showed "Loaded the torrent. Tick the files you want...", name `ubuntu-18.04.5-desktop-amd64`, info hash `2ec1c019f283c6d6f215ac4e4a5c5e2cb347913d`, 24 files, 2,216,689,664 bytes, with a tick box per file. So the .torrent fetch (including the archive.org redirect) worked for at least this public item.
+- Not tested: Download (all files), the per-result message text under the result (not in the screenshots), other items. No download was started (owner avoiding mobile data).
+- Observed: padding files (`.____padding_file/7`, 1,893,886 B) are listed as ordinary files with tick boxes. Cosmetic; candidate to hide.
