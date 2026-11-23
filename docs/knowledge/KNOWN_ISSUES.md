@@ -60,3 +60,10 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 
 ## KI-010 — Kiwix download showed no peers in the first 37 s (open, cause not established)
 - A 200 MB Kiwix file connected to up to 12 peers but none became a working peer, with 470 B downloaded after 37 s. The Academic Torrents download on the same phone and network reached 2 seeds within seconds. See TESTING_HISTORY (slice 23 device log, slice 24). Update 22:48: a different, smaller Kiwix file downloaded normally (2 seeds, about 1.2 MB/s); the served .torrent has no trackers or web seeds. Needs a longer observation with the slice 24 log lines (trackers, web seeds, blocked-peer count).
+
+## KI-011 — Website definition imports: first-version limits
+- Implemented on claude/phone-provider-imports. Needs owner device test of document picker, link import, preview, save, disable/remove and restart persistence.
+- Static HTML GET searches with direct magnet/HTTPS torrent links only. Browser challenges, login, JSON APIs, detail pages and pagination are unsupported; no size, seeder or category extraction.
+- Definitions are app-specific version 1 JSON; no automatic import of upstream site classes or Jackett definitions. No working site preset is bundled; the documentation template uses example.org.
+- A successful test with at least one result is required to save; choose known matching test words.
+- Source updates are remove/reimport. Existing source settings are preserved.

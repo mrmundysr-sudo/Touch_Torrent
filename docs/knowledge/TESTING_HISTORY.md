@@ -215,3 +215,11 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Change: after resume, `forceReannounce()` and `forceDHTAnnounce()`, with a log line `resume <hash8>: asked trackers and DHT for peers`.
 - Not yet proven to fix the stall. Device test: pause and resume a Kiwix download and look for that log line and peers returning; also resume an Internet Archive download.
 - Kiwix tracker idea still not built (owner chose resume fix first).
+
+
+## 2026-11-23 UTC — On-device website source imports (CI only)
+- Branch claude/phone-provider-imports; base b10acbe; source 15de8f5; draft PR #1.
+- Run https://github.com/mrmundysr-sudo/Touch_Torrent/actions/runs/45111265792 (#74) succeeded. Search unit-test task executed (including new definition/parser/persistence cases and existing feed/catalog tests), then APK assembly and validation passed.
+- Artifact Touch-Torrent-debug-74, ID 14789108512; APK was retrieved and revalidated with the shared delivery script. Original CI ZIP digest matched published SHA-256.
+- No device test yet. Check file/link imports, invalid files, test preview/save, restart persistence, disable/remove, existing RSS/Torznab and search-to-download.
+- Scope/limits and work evidence: reports/2026-11-23-website-source-imports.md and ../WEBSITE_SOURCES.md.
