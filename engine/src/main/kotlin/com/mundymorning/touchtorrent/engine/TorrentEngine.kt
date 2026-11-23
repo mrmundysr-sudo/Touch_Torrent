@@ -529,6 +529,15 @@ class TorrentEngine(
         withHandle(infoHash) { h ->
             h.setFlags(TorrentFlags.AUTO_MANAGED)
             h.resume()
+            // Ask trackers and the DHT for peers again right away instead of waiting for the next
+            // scheduled announce (a DHT-only torrent otherwise can sit with no peers for a long time).
+            try {
+                h.forceReannounce()
+                h.forceDHTAnnounce()
+                log?.invoke("resume ${infoHash.take(8)}: asked trackers and DHT for peers")
+            } catch (t: Throwable) {
+                log?.invoke("resume ${infoHash.take(8)}: re-announce failed: ${t.message}")
+            }
         }
     }
 

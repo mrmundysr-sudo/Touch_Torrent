@@ -209,3 +209,9 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 ### Correction and follow-up (22:51 screenshot)
 - The "about 95%" above was taken from the per-run byte counter, which restarts on resume. The real progress shown on screen was 80%.
 - At 22:51, about two minutes after the resume, the transfer was still at 80% with 0 peers, 0 seeds and 0 B/s. So after a pause/resume the DHT-only Kiwix torrent did not find peers again within that time. This supports trying the documented Kiwix tracker (not built, awaiting owner approval).
+
+## 2026-11-22 22:58 — Slice 25 (resume asks for peers): pushed, awaiting CI and device test
+- Cause found by reading the code: `resume()` only cleared the pause flag; it never asked trackers or the DHT for peers, so a DHT-only torrent could sit at 0 peers after a resume (owner saw this on the Gutenberg Kiwix file at 80%).
+- Change: after resume, `forceReannounce()` and `forceDHTAnnounce()`, with a log line `resume <hash8>: asked trackers and DHT for peers`.
+- Not yet proven to fix the stall. Device test: pause and resume a Kiwix download and look for that log line and peers returning; also resume an Internet Archive download.
+- Kiwix tracker idea still not built (owner chose resume fix first).
