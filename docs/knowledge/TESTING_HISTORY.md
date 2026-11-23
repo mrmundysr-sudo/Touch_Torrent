@@ -113,3 +113,8 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Resume data was written at metadata, pause and every ~30 s (`SAVE_RESUME_DATA ... generated` at 19:10:47, 19:10:48, 19:11:06, 19:11:13, 19:11:47). Network policy: `network policy: session resumed` at 19:10:46 when mobile data was allowed.
 - Not established: that a saved transfer is restored after a restart. Retest by swiping the app out of recents (no uninstall, no Remove) and reopening.
 - Benign lines: `PERFORMANCE ... download limit too low` / `max outstanding piece requests reached`, `PEER_BLOCKED [port_filter]` for port 0, `TRACKER_ERROR ... init fail (BIO routines)` (KI-007).
+
+## 2026-11-22 19:17 — Slice 15 (`Touch-Torrent-debug-37`): owner confirms restart recovery
+- Owner message (no log or screenshot): paused the Ubuntu magnet transfer, closed the app, restarted it, and it continued; "everything worked". Owner chose not to download more on mobile data.
+- Treat as device-verified at a summary level on one phone (Galaxy S26 Ultra): saved transfer restored after closing the app and continued from where it stopped. Not individually confirmed: no `restore ...` log line was captured; behavior after a hard process kill, after a reboot, of a finished transfer, of a transfer removed before restart, and of a magnet whose metadata had not yet arrived.
+- This also explains the earlier empty list at 19:09:46 only as a likely uninstall or Remove; still not established which.

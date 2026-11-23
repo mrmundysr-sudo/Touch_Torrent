@@ -42,7 +42,7 @@ Track issue ID, affected version/component, symptoms, reproduction, severity, cu
 - "Start download" always downloads all files (the file list is unknown until metadata arrives). Choosing files first still needs "Fetch metadata". A magnet whose real size exceeds free space is paused with a warning only after metadata arrives.
 - The service Stop action and the Android 15 dataSync timeout pause every transfer and mark them paused, so they stay paused after a restart until the owner resumes them.
 - Restoring is triggered when MainActivity is created; nothing restores transfers if the process restarts without the activity (the foreground service is not sticky).
-- Not verified on any device. Duplicate handling: adding a magnet already in the list is refused; "Fetch metadata" on a magnet already downloading is untested.
+- Verified at summary level only on one phone (owner: pause, close, reopen, continue worked); hard kill, reboot, finished and removed transfers not checked. Duplicate handling: adding a magnet already in the list is refused; "Fetch metadata" on a magnet already downloading is untested.
 
 ## KI-007 — https trackers fail to start: "init fail (BIO routines)" (open, not investigated)
 - Evidence (owner log 19:02:47, slice 14 build): `TRACKER_ERROR: 5b1e0d (https://torrent.ubuntu.com/announce)[0.0.0.0:6881-v1] init fail (BIO routines)`, same for the IPv6 endpoint. Peers were still found through the DHT (49 peers, 41 seeds), so downloads work; torrents whose only peer source is an https tracker may find none.

@@ -1,6 +1,6 @@
 # Work Report — 2026-11-22 — Magnet start-download and saved transfers (slice 13)
 
-**Status:** Awaiting review (built and CI-verified; not tested on a device)
+**Status:** Verified at summary level on one device by the owner (2026-11-22); edge cases open
 **Repository / branch / commit:** mrmundysr-sudo/Touch_Torrent, `claude/phase1-foundation`, code commit `d3eea42` (docs commits follow it)
 **Scope authorized by owner:** "magnet links that start a download plus saved transfers that survive an app restart" (owner reply 2026-11-22 13:06); both items are listed in docs/DEVELOPMENT_PLAN.md Phase 1.
 **Related issue / PR:** none; no merge requested.
@@ -21,7 +21,9 @@
 | Test | Environment | Result | Evidence |
 |---|---|---|---|
 | Compile and package debug APK | GitHub Actions | Passed on first push | run 45053602126, artifact `Touch-Torrent-debug-33` |
-| Magnet start, restart recovery, pause persistence, remove persistence | Owner device | NOT RUN | test plan in TESTING_HISTORY.md |
+| Magnet start (metadata, download, pause/resume) | Owner device, build 35/37 | Passed | owner logs 18:55 and 19:02-19:12, TESTING_HISTORY.md |
+| Close app while paused, reopen, continue | Owner device, build 37 | Passed (owner report, no log) | TESTING_HISTORY.md 19:17 entry |
+| Remove persistence, finished transfer after restart, hard kill, reboot | Owner device | NOT RUN | |
 
 ## Owner punch list
 None yet.

@@ -14,3 +14,9 @@ Prefer concise reusable lessons over repeating full work reports.
 - Remaining uncertainty: why signal 2; whether other phones are affected; speed cost of single-threaded posix.
 - Studio-wide reuse candidate (proposal only): any Touch app using libtorrent4j.
 
+
+## 2026-11-22 — A diagnostic log needs the user actions and must filter swarm chatter, or the test cannot be read
+- Report: reports/2026-11-22-magnet-and-saved-transfers.md
+- Problem: once a torrent had peers, connect/disconnect alerts filled the 600-line log in about 10 s, and pause/remove taps were not logged at all, so an empty saved list after an update could not be explained (uninstall, Remove or a bug).
+- Solution so far: peer connect/disconnect/snub alerts are filtered (slice 15). Still to do: log pause and remove actions.
+- Prevention: when adding a state-changing feature, log each user action that changes it, and check the log stays readable at swarm-level alert rates before asking the owner to test. A debug-signed CI build may not install over the previous one; ask whether the app was uninstalled before reading a missing-state result as a bug.
