@@ -51,7 +51,9 @@ import com.mundymorning.touchtorrent.engine.EngineInfo
 import com.mundymorning.touchtorrent.engine.InsufficientSpaceException
 import com.mundymorning.touchtorrent.engine.TorrentMetadata
 import com.mundymorning.touchtorrent.engine.TransferState
+import com.mundymorning.touchtorrent.search.AcademicTorrents
 import com.mundymorning.touchtorrent.search.Http
+import com.mundymorning.touchtorrent.search.UrlRules
 import com.mundymorning.touchtorrent.search.InternetArchive
 import com.mundymorning.touchtorrent.search.SearchManager
 import com.mundymorning.touchtorrent.search.SearchModel
@@ -77,9 +79,12 @@ class MainActivity : ComponentActivity() {
     private var incomingMetadata by mutableStateOf<TorrentMetadata?>(null)
     private var incomingStatus by mutableStateOf<String?>(null)
 
+    /** An http:// torrent link from another app that is waiting for the user's decision (see the warning on Transfers). */
+    private var pendingInsecureUri by mutableStateOf<Uri?>(null)
+
     private val searchModel by lazy {
         SearchModel(
-            SearchManager(listOf(InternetArchive())),
+            SearchManager(listOf(InternetArchive(), AcademicTorrents())),
             getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE),
         )
     }
@@ -218,12 +223,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadTorrentFromUri(uri: Uri) {
+    private fun loadTorrentFromUri(uri: Uri, acceptedHttp: Boolean = false) {
+        if (uri.scheme == "http" && !acceptedHttp && !UrlRules.isPrivateHost(uri.host ?: "")) {
+            pendingInsecureUri = uri
+            tab = 0
+            return
+        }
         lifecycleScope.launch {
             try {
                 val bytes = withContext(Dispatchers.IO) {
                     if (uri.scheme == "http" || uri.scheme == "https") {
-                        Http.getBytes(uri.toString())
+                        Http.getBytes(uri.toString(), allowPlainHttp = acceptedHttp)
                     } else {
                         val data = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalArgumentException("Could not open the file")
@@ -322,7 +332,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 19: sources + http warning)")
+            Text("Touch Torrent (milestone 2, slice 20: http links, Academic Torrents)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
@@ -333,6 +343,23 @@ class MainActivity : ComponentActivity() {
             engineWarning?.let {
                 Text("Warning: $it")
                 Button(onClick = { engine.dismissWarning() }) { Text("Dismiss warning") }
+            }
+            pendingInsecureUri?.let { u ->
+                Text(
+                    "Warning: this torrent file would be fetched over an unencrypted connection (http://${u.host}). " +
+                        "Anyone on the same network, such as public wifi or your mobile carrier, could see what you are " +
+                        "fetching and could change the file. Only continue if you trust this source.",
+                )
+                Row {
+                    Button(onClick = {
+                        pendingInsecureUri = null
+                        loadTorrentFromUri(u, acceptedHttp = true)
+                    }) { Text("Fetch the file anyway") }
+                    Button(onClick = {
+                        pendingInsecureUri = null
+                        status = "Cancelled. Nothing was downloaded."
+                    }) { Text("Cancel") }
+                }
             }
 
             // ---- Settings: network, seeding, upload limit ----

@@ -112,7 +112,7 @@ object FeedParser {
         val candidates = listOfNotNull(attrs["magneturl"], link, enclosureUrl)
         var magnet = candidates.firstOrNull { it.startsWith("magnet:", ignoreCase = true) }
         if (magnet == null) {
-            val hash = attrs["infohash"]?.trim()
+            val hash = (attrs["infohash"] ?: text("infohash"))?.trim()
             if (!hash.isNullOrEmpty() && hash.length in 32..40 && hash.all { it.isLetterOrDigit() }) {
                 magnet = "magnet:?xt=urn:btih:$hash&dn=${encode(title)}"
             }

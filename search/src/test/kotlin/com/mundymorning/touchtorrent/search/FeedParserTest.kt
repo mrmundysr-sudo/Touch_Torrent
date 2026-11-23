@@ -83,6 +83,20 @@ class FeedParserTest {
     }
 
     @Test
+    fun infohashElementBuildsAMagnet() {
+        val rss = """<rss version="2.0"><channel><item>
+            <title>Some data set</title><category>Dataset</category>
+            <infohash>7a1b0e3de563f31f4f770ca99a02598783fe8868</infohash>
+            <guid>g1</guid><link>https://example.org/details/1</link><description/><size>156262989824</size>
+        </item></channel></rss>"""
+        val list = FeedParser.parseFeed(rss, "F")
+        assertEquals(1, list.size)
+        assertTrue(list[0].magnetUri!!.startsWith("magnet:?xt=urn:btih:7a1b0e3de563f31f4f770ca99a02598783fe8868"))
+        assertEquals(156262989824L, list[0].sizeBytes)
+        assertNull(list[0].torrentFileUrl)
+    }
+
+    @Test
     fun doctypeIsRefused() {
         assertThrows(IOException::class.java) {
             FeedParser.parseFeed("""<!DOCTYPE x [<!ENTITY a "b">]><rss><channel/></rss>""", "Bad")
