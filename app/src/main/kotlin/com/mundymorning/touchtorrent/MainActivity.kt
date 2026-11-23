@@ -55,6 +55,7 @@ import com.mundymorning.touchtorrent.search.AcademicTorrents
 import com.mundymorning.touchtorrent.search.Http
 import com.mundymorning.touchtorrent.search.UrlRules
 import com.mundymorning.touchtorrent.search.InternetArchive
+import com.mundymorning.touchtorrent.search.Kiwix
 import com.mundymorning.touchtorrent.search.SearchManager
 import com.mundymorning.touchtorrent.search.SearchModel
 import com.mundymorning.touchtorrent.search.SearchScreen
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
 
     private val searchModel by lazy {
         SearchModel(
-            SearchManager(listOf(InternetArchive(), AcademicTorrents(File(cacheDir, "catalogs")))),
+            SearchManager(listOf(InternetArchive(), AcademicTorrents(File(cacheDir, "catalogs")), Kiwix())),
             getSharedPreferences(TouchTorrentApp.SETTINGS_PREFS, Context.MODE_PRIVATE),
         )
     }
@@ -338,7 +339,7 @@ class MainActivity : ComponentActivity() {
         val engineWarning by engine.warning.collectAsState()
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            Text("Touch Torrent (milestone 2, slice 22: size confirmation, quieter log)")
+            Text("Touch Torrent (milestone 2, slice 23: Kiwix source)")
             Text("libtorrent: $version")
             var crash by remember { mutableStateOf(CrashReporter.read(this@MainActivity)) }
             crash?.let { c ->
