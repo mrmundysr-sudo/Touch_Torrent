@@ -24,7 +24,15 @@ object Http {
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", USER_AGENT)
             val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code from ${URL(url).host}")
+            if (code != HttpURLConnection.HTTP_OK) {
+                val hint = when (code) {
+                    401, 403 -> " (the server refused access; the item may be private or restricted)"
+                    404 -> " (not found)"
+                    429 -> " (too many requests, try again later)"
+                    else -> ""
+                }
+                throw IOException("HTTP $code from ${conn.url.host}$hint")
+            }
             conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)

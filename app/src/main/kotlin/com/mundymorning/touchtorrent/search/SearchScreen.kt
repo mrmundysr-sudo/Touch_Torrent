@@ -63,6 +63,7 @@ fun SearchScreen(
     chooseFiles: suspend (Torrent) -> String,
 ) {
     val scope = rememberCoroutineScope()
+    val rowMessage = remember { mutableStateMapOf<String, String>() }
     val enabled = remember {
         mutableStateMapOf<String, Boolean>().also { m ->
             model.manager.providers.forEach { m[it.id] = prefs.getBoolean(PREF_PREFIX + it.id, it.enabledByDefault) }
@@ -144,9 +145,20 @@ fun SearchScreen(
                     )
                     t.note?.let { Text(it) }
                     Row {
-                        Button(onClick = { scope.launch { model.message = startDownload(t) } }) { Text("Download (all files)") }
-                        Button(onClick = { scope.launch { model.message = chooseFiles(t) } }) { Text("Choose files") }
+                        Button(onClick = {
+                            scope.launch {
+                                rowMessage[t.id] = "Working..."
+                                rowMessage[t.id] = startDownload(t)
+                            }
+                        }) { Text("Download (all files)") }
+                        Button(onClick = {
+                            scope.launch {
+                                rowMessage[t.id] = "Loading the file list..."
+                                rowMessage[t.id] = chooseFiles(t)
+                            }
+                        }) { Text("Choose files") }
                     }
+                    rowMessage[t.id]?.let { Text(it) }
                 }
             }
         }

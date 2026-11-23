@@ -22,6 +22,8 @@ class InternetArchive : SearchProvider {
         if (terms.isBlank()) return emptyList()
         val q = buildString {
             append("(title:($terms) OR creator:($terms) OR subject:($terms)) AND format:\"Archive BitTorrent\"")
+            // Items flagged access-restricted answer 401/403 for their files, so they are left out of the results.
+            append(" AND NOT access-restricted-item:true")
             mediaType(category)?.let { append(" AND mediatype:").append(it) }
         }
         val requestUrl = buildString {
