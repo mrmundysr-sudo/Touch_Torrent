@@ -59,6 +59,8 @@ class TorrentEngine(
         "STATE_UPDATE", "PIECE_FINISHED", "FILE_COMPLETED", "DHT_STATS", "DHT_LOG",
         // DHT chatter floods the log once the DHT works; dhtNodes in the status line shows its health.
         "DHT_OUTGOING_GET_PEERS", "DHT_GET_PEERS", "DHT_REPLY", "DHT_ANNOUNCE",
+        // Peer connect/disconnect chatter fills the 600-line log in about 10 s once a swarm is active (KI-007).
+        "PEER_CONNECT", "PEER_DISCONNECTED", "PEER_SNUBBED", "PEER_UNSNUBBED", "INCOMING_CONNECTION",
     )
     private val alertLogger = object : AlertListener {
         override fun types(): IntArray? = null
