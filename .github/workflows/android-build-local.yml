@@ -1,0 +1,659 @@
+# Touch AutoBuild: reusable Android debug-build workflow.
+# Called from each app repository (see templates/autobuild-caller.yml).
+# Builds, validates and delivers a debug APK. Needs no secrets and makes no paid API calls.
+#
+# Least privilege: the job that runs repository code (Gradle build scripts, dependencies) has
+# `contents: read` only, checks out without persisting credentials, and cannot write to the
+# repository. Only two tiny jobs hold `contents: write`; neither checks out or runs repository
+# code, they only run fixed `gh` commands:
+#   fallback      publishes the DEV/TEST prerelease when artifact upload failed (claude/** only)
+#   housekeeping  prunes expired DEV/TEST prereleases (claude/** only)
+# The validated APK reaches the fallback job through the Actions *cache*, which is separate from
+# the artifact storage that may be exhausted.
+#
+# Delivery: Actions artifact; if that fails on a claude/** branch, a clearly labelled DEV/TEST
+# *prerelease* (tag prefix `devtest-`). Never main, never a stable release or tag.
+# See autobuild/DEVTEST-DELIVERY.md.
+#
+# Optional (v1.2.0, opt-in, off by default): `delivery_mode: always` also publishes a DEV/TEST prerelease
+# with a SHA-256 file for every green build of a development branch listed in `dev_branch_patterns`
+# (tag `devtest-<branch>-<sha7>`, same `devtest-` prefix, so the guards and housekeeping above apply
+# unchanged). The `publish` job holds `contents: write` only. Pull-request comments live in the separate
+# pr-comment.yml reusable workflow so this workflow's permissions never need to grow.
+#
+# Failure handling: every run ends in the `result` job with
+#   AUTOBUILD-RESULT class=<none|code|infrastructure> manual_intervention=<true|false> delivery=<...>
+# Infrastructure-looking build failures (network timeouts, 5xx/429 from repositories, disk full)
+# are retried once automatically before being reported.
+name: Touch AutoBuild (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      artifact_name:
+        description: Name of the uploaded artifact
+        required: true
+        type: string
+      project_dir:
+        description: Directory containing settings.gradle and gradlew
+        type: string
+        default: "."
+      java_version:
+        type: string
+        default: "17"
+      gradle_version:
+        description: Only used when the project has no gradlew
+        type: string
+        default: ""
+      tasks:
+        description: Gradle tasks to run
+        type: string
+        default: "assembleDebug"
+      apk_path:
+        description: APK path relative to project_dir
+        type: string
+        default: "app/build/outputs/apk/debug/app-debug.apk"
+      sdk_packages:
+        description: Extra Android SDK packages to install, space separated (e.g. "platforms;android-35 cmake;3.22.1")
+        type: string
+        default: ""
+      node_version:
+        description: "Optional. Node.js version to install before the prebuild script (for example 20 for Capacitor projects)"
+        type: string
+        default: ""
+      prebuild_script:
+        description: >-
+          Optional. Path, relative to the repository root, of a script that is committed in the repository being built
+          (for example .autobuild/prebuild.sh). It runs once before Gradle, with a minimal environment and no secrets, and
+          may create project_dir (for example a Capacitor android/ folder or an NDK-built native core). Never a command string.
+        type: string
+        default: ""
+      prebuild_timeout_minutes:
+        description: Time limit for the prebuild script
+        type: number
+        default: 20
+      retention_days:
+        description: Development artifacts expire after 3 days unless a caller overrides
+        type: number
+        default: 3
+      prune_keep_tags:
+        description: Space-separated DEV/TEST prerelease tags the housekeeping job must never delete (owner holds)
+        type: string
+        default: ""
+      prune_max_age_days:
+        description: DEV/TEST prereleases older than this many days are deleted (minimum 7 unless prune_dry_run)
+        type: number
+        default: 7
+      prune_dry_run:
+        description: Only list what housekeeping would delete
+        type: boolean
+        default: false
+      dev_release_retention_days:
+        description: >-
+          Only for prereleases published by delivery_mode=always (marked AUTOBUILD-MODE: always). They are pruned by
+          housekeeping after this many days (minimum 7 unless prune_dry_run) and are not subject to the newest-3 rule.
+          prune_keep_tags, the [KEEP] marker and prune_dry_run apply to them as to every other DEV/TEST prerelease.
+          Prereleases without the marker (the v1.1.0 fallback) keep prune_max_age_days and the newest-3 rule unchanged.
+        type: number
+        default: 30
+      delivery_mode:
+        description: >-
+          fallback (default, v1.1.0 behaviour): DEV/TEST prerelease only when the artifact upload fails.
+          always: also publish a DEV/TEST prerelease (APK + SHA-256) for every green build of a development branch.
+        type: string
+        default: fallback
+      dev_branch_patterns:
+        description: >-
+          Only used with delivery_mode=always. Space-separated branch globs that get a DEV/TEST prerelease (for example
+          "claude/* codex/* feature/*"). main and master never match. The caller's on.push.branches must list the same branches.
+        type: string
+        default: "claude/*"
+    outputs:
+      failure_class:
+        description: none | code | infrastructure
+        value: ${{ jobs.result.outputs.failure_class }}
+      manual_intervention:
+        description: "true when a person must act"
+        value: ${{ jobs.result.outputs.manual_intervention }}
+      delivery:
+        description: artifact | devtest-release | none
+        value: ${{ jobs.result.outputs.delivery }}
+      delivery_url:
+        description: URL of the DEV/TEST prerelease when delivery=devtest-release
+        value: ${{ jobs.result.outputs.delivery_url }}
+      release_url:
+        description: URL of the DEV/TEST prerelease page (delivery_mode=always, or the fallback release); empty otherwise
+        value: ${{ jobs.result.outputs.release_url }}
+      apk_url:
+        description: Direct download URL of the APK asset in that prerelease; empty when no prerelease exists
+        value: ${{ jobs.result.outputs.apk_url }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      prebuild: ${{ steps.outcomes.outputs.prebuild }}
+      build: ${{ steps.outcomes.outputs.build }}
+      infra_error: ${{ steps.outcomes.outputs.infra_error }}
+      validate: ${{ steps.outcomes.outputs.validate }}
+      upload: ${{ steps.outcomes.outputs.upload }}
+      upload_retry: ${{ steps.outcomes.outputs.upload_retry }}
+      fallback_needed: ${{ steps.outcomes.outputs.fallback_needed }}
+      publish_needed: ${{ steps.outcomes.outputs.publish_needed }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.project_dir }}
+    steps:
+      - name: Check out source (read-only, no persisted credentials)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Decide whether this ref gets a DEV/TEST release (delivery_mode=always only)
+        id: devbranch
+        working-directory: ${{ github.workspace }}
+        env:
+          MODE: ${{ inputs.delivery_mode }}
+          PATTERNS: ${{ inputs.dev_branch_patterns }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$MODE" in fallback|always) ;; *) echo "::error::delivery_mode must be 'fallback' or 'always' (got '$MODE')"; exit 1;; esac
+          dev=false
+          if [ "$MODE" = always ] && [ "$EVENT" != pull_request ] && [ "$REF_TYPE" = branch ]; then
+            set -f
+            for p in $PATTERNS; do
+              case "$REF_NAME" in $p) dev=true;; esac
+            done
+            set +f
+            case "$REF_NAME" in main|master) dev=false;; esac
+          fi
+          echo "dev=$dev" >> "$GITHUB_OUTPUT"
+          echo "DEV/TEST release for this ref: $dev (mode=$MODE)"
+
+      - name: Set up Java ${{ inputs.java_version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+          # The Gradle cache needs Gradle files at this point; a project generated by a prebuild script has none yet.
+          cache: ${{ inputs.prebuild_script == '' && 'gradle' || '' }}
+
+      - name: Set up Gradle (only when the project has no wrapper)
+        if: ${{ inputs.gradle_version != '' }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ inputs.gradle_version }}
+
+      - name: Set up Node.js ${{ inputs.node_version }} (optional)
+        if: ${{ inputs.node_version != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Install extra Android SDK packages
+        if: ${{ inputs.sdk_packages != '' }}
+        working-directory: ${{ github.workspace }}
+        env:
+          SDK_PACKAGES: ${{ inputs.sdk_packages }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          # shellcheck disable=SC2086
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" $SDK_PACKAGES
+
+      - name: Run prebuild script (optional; repository-controlled, minimal environment, no secrets)
+        id: prebuild
+        if: ${{ inputs.prebuild_script != '' }}
+        continue-on-error: true
+        timeout-minutes: ${{ inputs.prebuild_timeout_minutes }}
+        working-directory: ${{ github.workspace }}
+        env:
+          PREBUILD_SCRIPT: ${{ inputs.prebuild_script }}
+          PROJECT_DIR: ${{ inputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 1. The input is only ever a path to a file that is committed in the repository being built.
+          p="$PREBUILD_SCRIPT"
+          [[ "$p" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]] || { echo "::error::prebuild_script must be a plain relative path"; exit 1; }
+          case "$p" in *..*) echo "::error::prebuild_script must not contain '..'"; exit 1;; esac
+          f="$GITHUB_WORKSPACE/$p"
+          [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::prebuild_script is not a regular file in the repository: $p"; exit 1; }
+          real="$(realpath "$f")"
+          case "$real" in "$GITHUB_WORKSPACE"/*) ;; *) echo "::error::prebuild_script resolves outside the workspace"; exit 1;; esac
+          git -C "$GITHUB_WORKSPACE" ls-files --error-unmatch -- "$p" >/dev/null 2>&1 || { echo "::error::prebuild_script is not tracked in the checked-out commit: $p"; exit 1; }
+          echo "prebuild script: $p (sha256 $(sha256sum "$real" | cut -d' ' -f1))"
+          # 2. Run it with an allow-listed environment: no GITHUB_TOKEN, no ACTIONS_* variables, no
+          #    GITHUB_ENV/GITHUB_OUTPUT, so it cannot read credentials or alter later steps.
+          keep=()
+          for k in $(compgen -e); do
+            case "$k" in
+              PATH|HOME|LANG|LC_ALL|CI|JAVA_HOME|JAVA_HOME_*|ANDROID_*|RUNNER_OS|RUNNER_ARCH|RUNNER_TEMP|GITHUB_WORKSPACE) keep+=("$k=${!k}");;
+            esac
+          done
+          keep+=("AUTOBUILD_PROJECT_DIR=$PROJECT_DIR")
+          LOG="$RUNNER_TEMP/prebuild.log"
+          set +e
+          env -i "${keep[@]}" bash "$real" 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
+          set -e
+          INFRA_RE='Read timed out|Connection reset|Connection refused|connect timed out|Received status code (429|5[0-9][0-9])|Server returned HTTP response code: 5|Premature end of Content-Length|UnknownHostException|SSLHandshakeException|No space left on device|ETIMEDOUT|ECONNRESET|EAI_AGAIN'
+          if [ "$rc" -ne 0 ] && grep -Eq "$INFRA_RE" "$LOG"; then echo "infra_error=true" >> "$GITHUB_OUTPUT"; fi
+          exit "$rc"
+
+      - name: Build
+        id: build
+        if: ${{ steps.prebuild.outcome != 'failure' }}
+        env:
+          TASKS: ${{ inputs.tasks }}
+        shell: bash
+        run: |
+          set +e
+          LOG="$RUNNER_TEMP/build.log"
+          INFRA_RE='Read timed out|Connection reset|Connection refused|connect timed out|Received status code (429|5[0-9][0-9])|Server returned HTTP response code: 5|Premature end of Content-Length|UnknownHostException|SSLHandshakeException|No space left on device|Could not install Gradle distribution'
+          run_build() {
+            if [ -f gradlew ]; then chmod +x gradlew; ./gradlew --no-daemon $TASKS; else gradle --no-daemon $TASKS; fi
+          }
+          run_build 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ] && grep -Eq "$INFRA_RE" "$LOG"; then
+            echo "::warning::Build failed with an infrastructure-looking error; retrying once in 30s"
+            echo "retried=true" >> "$GITHUB_OUTPUT"
+            sleep 30
+            run_build 2>&1 | tee "$LOG"; rc=${PIPESTATUS[0]}
+          fi
+          if [ "$rc" -ne 0 ] && grep -Eq "$INFRA_RE" "$LOG"; then
+            echo "infra_error=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
+
+      - name: Validate APK package and signing
+        id: validate
+        if: ${{ steps.build.outcome == 'success' }}
+        env:
+          APK: ${{ inputs.apk_path }}
+          ART: ${{ inputs.artifact_name }}
+          REF_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          # 1. Signature and integrity: any tampering or corruption fails here.
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          # 2. ZIP integrity: every entry must decompress cleanly.
+          unzip -tq "$APK"
+          # 3. Structure: a manifest and compiled code must be present.
+          LISTING="$(unzip -Z1 "$APK")"
+          grep -qx 'AndroidManifest.xml' <<<"$LISTING" || { echo "::error::APK has no AndroidManifest.xml"; exit 1; }
+          grep -Eqx 'classes[0-9]*\.dex' <<<"$LISTING" || { echo "::error::APK has no classes.dex"; exit 1; }
+          # 4. Package identity. aapt can exit non-zero when a manifest references a framework
+          #    resource (for example the default android:icon), although the APK is valid. Accept
+          #    that one known message only; any other aapt error still fails, and the package
+          #    line must be present with a non-empty name.
+          BADGING="$(mktemp)"
+          rc=0
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > "$BADGING" 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            OTHER="$(grep 'ERROR' "$BADGING" | grep -v "attribute value reference does not exist" || true)"
+            if [ -n "$OTHER" ] || ! grep -q "attribute value reference does not exist" "$BADGING"; then
+              echo "::error::aapt dump badging failed (exit $rc)"; sed -n '1,30p' "$BADGING"; exit 1
+            fi
+            echo "::warning::aapt reported an unresolved framework resource reference (known, harmless); continuing"
+          fi
+          grep -m1 -E "^package: name='[^']+'" "$BADGING" || { echo "::error::aapt could not read the package name from the APK"; exit 1; }
+          sed -n '1,20p' "$BADGING"
+          SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
+          {
+            echo "### Debug APK validated"
+            echo "- Source: \`$REF_NAME\` @ \`${GITHUB_SHA::7}\`"
+            echo "- File: \`$APK\` ($(stat -c%s "$APK") bytes)"
+            echo "- SHA-256: \`$SHA\`"
+            echo "- Download: Artifacts section of this run (artifact \`$ART\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        id: upload
+        if: ${{ steps.validate.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+
+      - name: Pause before upload retry
+        if: ${{ steps.upload.outcome == 'failure' }}
+        working-directory: ${{ github.workspace }}
+        run: sleep 20
+
+      - name: Upload APK artifact (retry once)
+        id: upload_retry
+        if: ${{ steps.upload.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention_days }}
+          overwrite: true
+
+      - name: Stash validated APK in the Actions cache for the fallback job
+        id: stash
+        if: ${{ steps.validate.outcome == 'success' && ((steps.upload.outcome == 'failure' && steps.upload_retry.outcome != 'success' && startsWith(github.ref, 'refs/heads/claude/')) || steps.devbranch.outputs.dev == 'true') }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          key: autobuild-apk-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Record outcomes
+        id: outcomes
+        if: ${{ always() }}
+        working-directory: ${{ github.workspace }}
+        env:
+          PREBUILD: ${{ steps.prebuild.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          INFRA_ERR: ${{ steps.build.outputs.infra_error }}
+          PREBUILD_INFRA_ERR: ${{ steps.prebuild.outputs.infra_error }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          UPLOAD: ${{ steps.upload.outcome }}
+          UPLOAD_RETRY: ${{ steps.upload_retry.outcome }}
+          STASH: ${{ steps.stash.outcome }}
+          DEVBRANCH: ${{ steps.devbranch.outputs.dev }}
+        shell: bash
+        run: |
+          # A failed prebuild stops the build; report it through the same build=failure path.
+          if [ "$PREBUILD" = failure ]; then BUILD=failure; INFRA_ERR="$PREBUILD_INFRA_ERR"; fi
+          {
+            echo "prebuild=$PREBUILD"
+            echo "build=$BUILD"
+            echo "infra_error=$INFRA_ERR"
+            echo "validate=$VALIDATE"
+            echo "upload=$UPLOAD"
+            echo "upload_retry=$UPLOAD_RETRY"
+            if [ "$STASH" = success ] && [ "$DEVBRANCH" = true ]; then
+              echo "fallback_needed=false"; echo "publish_needed=true"
+            elif [ "$STASH" = success ]; then
+              echo "fallback_needed=true"; echo "publish_needed=false"
+            else
+              echo "fallback_needed=false"; echo "publish_needed=false"
+            fi
+          } >> "$GITHUB_OUTPUT"
+          if [ "$DEVBRANCH" = true ] && [ "$VALIDATE" = success ] && [ "$STASH" != success ]; then
+            echo "::warning title=DEV/TEST release skipped::The APK was validated but could not be stashed for the release job."
+          fi
+
+  fallback:
+    # DEV/TEST prerelease delivery. Holds contents: write, but checks out nothing and runs no repository code.
+    needs: build
+    if: ${{ always() && needs.build.outputs.fallback_needed == 'true' && startsWith(github.ref, 'refs/heads/claude/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      url: ${{ steps.publish.outputs.url }}
+    steps:
+      - name: Restore the validated APK from the Actions cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          key: autobuild-apk-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+
+      - name: Publish DEV/TEST prerelease
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          ART: ${{ inputs.artifact_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in refs/heads/claude/*) ;; *) echo "refusing: not a claude/** branch"; exit 1;; esac
+          TAG="devtest-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          case "$TAG" in devtest-*) ;; *) echo "refusing non-devtest tag"; exit 1;; esac
+          test -s "$APK_PATH"
+          ASSET="$RUNNER_TEMP/${ART}-DEVTEST.apk"
+          cp "$APK_PATH" "$ASSET"
+          NOTES="DEV/TEST BUILD - NOT A PRODUCTION RELEASE.
+          Built by Touch AutoBuild from branch ${GITHUB_REF_NAME} at ${GITHUB_SHA}.
+          Debug-signed APK. Published as a prerelease only because the normal Actions artifact upload failed.
+          Deleted automatically after 7 days (see autobuild/DEVTEST-DELIVERY.md in touch-development)."
+          gh release create "$TAG" "$ASSET" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "DEV/TEST BUILD (not a release): ${ART} - ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}" \
+            --notes "$NOTES"
+          URL="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::warning title=DEV/TEST prerelease fallback::Artifact upload failed; APK published as DEV/TEST prerelease: $URL"
+
+  publish:
+    # Optional DEV/TEST prerelease for every green dev-branch build (delivery_mode=always). Holds contents: write,
+    # but checks out nothing and runs no repository code. Tag prefix is always `devtest-`, so stable and apk-* tags can never be touched.
+    needs: build
+    if: ${{ always() && needs.build.outputs.publish_needed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      release_url: ${{ steps.publish.outputs.release_url }}
+      apk_url: ${{ steps.publish.outputs.apk_url }}
+    steps:
+      - name: Restore the validated APK from the Actions cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          key: autobuild-apk-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+
+      - name: Publish DEV/TEST prerelease (APK + SHA-256)
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ inputs.project_dir }}/${{ inputs.apk_path }}
+          ART: ${{ inputs.artifact_name }}
+          PATTERNS: ${{ inputs.dev_branch_patterns }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BRANCH="${GITHUB_REF_NAME}"
+          case "$BRANCH" in main|master) echo "::error::refusing: never publishes from main/master"; exit 1;; esac
+          ok=false; set -f
+          for p in $PATTERNS; do case "$BRANCH" in $p) ok=true;; esac; done
+          set +f
+          [ "$ok" = true ] || { echo "::error::refusing: branch $BRANCH does not match dev_branch_patterns"; exit 1; }
+          SLUG="$(printf '%s' "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g' | cut -c1-60)"
+          SHORT="${GITHUB_SHA::7}"
+          TAG="devtest-${SLUG}-${SHORT}"
+          [[ "$TAG" =~ ^devtest-[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid DEV/TEST tag $TAG"; exit 1; }
+          test -s "$APK_PATH"
+          ASSET_NAME="${ART}-${SHORT}-DEVTEST.apk"
+          ASSET="$RUNNER_TEMP/$ASSET_NAME"
+          cp "$APK_PATH" "$ASSET"
+          ( cd "$RUNNER_TEMP" && sha256sum "$ASSET_NAME" > "$ASSET_NAME.sha256" )
+          SUM="$(cut -d' ' -f1 "$ASSET.sha256")"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = true ] \
+              || { echo "::error::existing release $TAG is not a prerelease; refusing"; exit 1; }
+            echo "Release $TAG already exists for this commit; not creating a duplicate."
+          else
+            NOTES="DEV/TEST BUILD - NOT A PRODUCTION RELEASE.
+          AUTOBUILD-MODE: always
+          Built by Touch AutoBuild from branch ${BRANCH} at ${GITHUB_SHA}.
+          Debug-signed APK, validated (package, signature, integrity) before publishing.
+          SHA-256: ${SUM}
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          Pruned by housekeeping after the caller's dev_release_retention_days (default 30) unless held; see autobuild/DEVTEST-DELIVERY.md in touch-development."
+            gh release create "$TAG" "$ASSET" "$ASSET.sha256" \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "DEV/TEST BUILD (not a release): ${ART} - ${BRANCH} @ ${SHORT}" \
+              --notes "$NOTES"
+          fi
+          RELEASE_URL="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)"
+          APK_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET_NAME}"
+          echo "release_url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
+          echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+          {
+            echo "### DEV/TEST prerelease published"
+            echo "- Release: $RELEASE_URL"
+            echo "- APK: $APK_URL"
+            echo "- SHA-256: \`$SUM\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  housekeeping:
+    # Prunes expired DEV/TEST prereleases. Holds contents: write, but checks out nothing and runs no repository code.
+    needs: [build, fallback, publish]
+    if: ${{ always() && startsWith(github.ref, 'refs/heads/claude/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Prune expired DEV/TEST prereleases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_TAGS: ${{ inputs.prune_keep_tags }}
+          MAX_AGE_DAYS: ${{ inputs.prune_max_age_days }}
+          DRY_RUN: ${{ inputs.prune_dry_run }}
+          RETAIN_DAYS: ${{ inputs.dev_release_retention_days }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAX_AGE="$MAX_AGE_DAYS"
+          if [ "$DRY_RUN" != "true" ] && [ "$MAX_AGE" -lt 7 ]; then MAX_AGE=7; fi
+          RETAIN="$RETAIN_DAYS"
+          if [ "$DRY_RUN" != "true" ] && [ "$RETAIN" -lt 7 ]; then RETAIN=7; fi
+          NOW="$(date -u +%s)"
+          # Strict candidate filter: only DEV/TEST prereleases created by this system. Production
+          # releases, drafts, stable tags and anything not named devtest-* never match.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '
+            .[] | select((.tag_name | startswith("devtest-"))
+                 and .prerelease == true and .draft == false
+                 and (.name | startswith("DEV/TEST BUILD"))
+                 and (.author.login == "github-actions[bot]"))
+            | [.tag_name, (.created_at | fromdateiso8601), (((.name + " " + (.body // "")) | contains("[KEEP]")) | tostring), (((.body // "") | contains("AUTOBUILD-MODE: always")) | tostring)]
+            | @tsv' | sort -t"$(printf '\t')" -k2,2nr > "$RUNNER_TEMP/devtest.tsv"
+          rank=0; deleted=0; kept=0
+          while IFS=$'\t' read -r tag ts keepflag alwaysflag; do
+            [ -n "$tag" ] || continue
+            case "$tag" in devtest-*) ;; *) continue;; esac
+            # delivery_mode=always releases (marked) use dev_release_retention_days and are not ranked by the newest-3 rule.
+            if [ "$alwaysflag" != true ]; then rank=$((rank+1)); fi
+            age_days=$(( (NOW - ts) / 86400 )); age_hours=$(( (NOW - ts) / 3600 ))
+            if [ "$keepflag" = true ] || [[ " $KEEP_TAGS " == *" $tag "* ]]; then
+              echo "hold   $tag (owner hold)"; kept=$((kept+1)); continue
+            fi
+            reason=""
+            if [ "$alwaysflag" = true ]; then
+              if [ "$age_days" -ge "$RETAIN" ]; then reason="expired (${age_days}d >= ${RETAIN}d, delivery_mode=always)"; fi
+            else
+              if [ "$age_days" -ge "$MAX_AGE" ]; then reason="expired (${age_days}d >= ${MAX_AGE}d)"; fi
+              if [ -z "$reason" ] && [ "$rank" -gt 3 ] && [ "$age_hours" -ge 48 ]; then reason="beyond newest 3 and older than 48h"; fi
+            fi
+            if [ -z "$reason" ]; then echo "keep   $tag (${age_days}d old, rank $rank)"; kept=$((kept+1)); continue; fi
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "would delete $tag: $reason"
+            else
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              echo "deleted $tag: $reason"; deleted=$((deleted+1))
+            fi
+          done < "$RUNNER_TEMP/devtest.tsv"
+          echo "AUTOBUILD-PRUNE dry_run=$DRY_RUN deleted=$deleted kept=$kept considered=$rank max_age_days=$MAX_AGE retain_days=$RETAIN"
+
+  result:
+    needs: [build, fallback, publish]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      failure_class: ${{ steps.classify.outputs.failure_class }}
+      manual_intervention: ${{ steps.classify.outputs.manual_intervention }}
+      delivery: ${{ steps.classify.outputs.delivery }}
+      delivery_url: ${{ steps.classify.outputs.delivery_url }}
+      release_url: ${{ steps.classify.outputs.release_url }}
+      apk_url: ${{ steps.classify.outputs.apk_url }}
+    steps:
+      - name: Classify result
+        id: classify
+        env:
+          BUILD_JOB: ${{ needs.build.result }}
+          PREBUILD: ${{ needs.build.outputs.prebuild }}
+          BUILD: ${{ needs.build.outputs.build }}
+          INFRA_ERR: ${{ needs.build.outputs.infra_error }}
+          VALIDATE: ${{ needs.build.outputs.validate }}
+          UPLOAD: ${{ needs.build.outputs.upload }}
+          UPLOAD_RETRY: ${{ needs.build.outputs.upload_retry }}
+          FALLBACK_JOB: ${{ needs.fallback.result }}
+          FALLBACK_URL: ${{ needs.fallback.outputs.url }}
+          PUBLISH_JOB: ${{ needs.publish.result }}
+          PUBLISH_URL: ${{ needs.publish.outputs.release_url }}
+          PUBLISH_APK_URL: ${{ needs.publish.outputs.apk_url }}
+        shell: bash
+        run: |
+          DELIV_OK=false; if [ "$FALLBACK_JOB" = success ] || [ "$PUBLISH_JOB" = success ]; then DELIV_OK=true; fi
+          FALLBACK_URL="${FALLBACK_URL:-${PUBLISH_URL:-}}"
+          class=none; manual=false; delivery=none; reason="build, validation and upload succeeded"
+          if [ "$BUILD_JOB" = cancelled ]; then
+            class=infrastructure; reason="The build job was cancelled. Start a fresh run."
+          elif [ "$BUILD" = failure ]; then
+            if [ "$INFRA_ERR" = true ]; then
+              class=infrastructure
+              reason="Build failed with a network/repository/disk error that persisted after one automatic retry. Re-run the job; do not change code."
+            elif [ "$PREBUILD" = failure ]; then
+              class=code; reason="The prebuild script failed before Gradle ran. This is a code or build-configuration problem in the repository's prebuild script: read the prebuild step log and repair (counts toward the 3 repairs)."
+            else
+              class=code; reason="Gradle build failed. This is a code or build-configuration problem: read the Build step log and repair (counts toward the 3 repairs)."
+            fi
+          elif [ "$BUILD" != success ]; then
+            class=infrastructure; reason="Build did not run (earlier step failed: checkout or toolchain setup). Re-run the job."
+          elif [ "$VALIDATE" = failure ]; then
+            class=code; reason="APK built but failed package/signing validation. Treat as a build-configuration problem (counts toward the 3 repairs)."
+          elif [ "$UPLOAD" = failure ] && [ "$UPLOAD_RETRY" != success ] && [ "$DELIV_OK" = true ]; then
+            class=none; delivery=devtest-release
+            reason="APK built and validated. Artifact upload failed, so it was delivered as a DEV/TEST prerelease asset (not a production release): $FALLBACK_URL"
+          elif [ "$UPLOAD" = failure ] && [ "$UPLOAD_RETRY" != success ]; then
+            class=infrastructure; manual=true
+            reason="APK is built and validated but could not be stored. Most likely the Actions artifact-storage allowance is used up: for PRIVATE repositories this is the plan allowance (public repositories are not metered) and GitHub can take hours, or until the billing-cycle reset, to reflect freed space; otherwise an upload outage or permissions. Check Settings > Billing and plans > Actions, free space or raise the spending limit, then start a fresh run. Do not change code."
+          fi
+          if [ "$class" = none ] && [ "$delivery" = none ]; then delivery=artifact; fi
+          if [ "$class" != none ]; then delivery=none; fi
+          {
+            echo "failure_class=$class"
+            echo "manual_intervention=$manual"
+            echo "delivery=$delivery"
+            echo "delivery_url=${FALLBACK_URL:-}"
+            echo "release_url=${PUBLISH_URL:-${FALLBACK_URL:-}}"
+            echo "apk_url=${PUBLISH_APK_URL:-}"
+          } >> "$GITHUB_OUTPUT"
+          echo "AUTOBUILD-RESULT class=$class manual_intervention=$manual delivery=$delivery build=${BUILD:-n/a} validate=${VALIDATE:-n/a} upload=${UPLOAD:-n/a} retry=${UPLOAD_RETRY:-n/a} fallback=${FALLBACK_JOB:-n/a} publish=${PUBLISH_JOB:-n/a} prebuild=${PREBUILD:-n/a}"
+          if [ "$delivery" = devtest-release ] && [ -n "${FALLBACK_URL:-}" ]; then echo "DELIVERY-URL $FALLBACK_URL"; fi
+          if [ "$PUBLISH_JOB" = success ] && [ -n "${PUBLISH_APK_URL:-}" ]; then echo "DEV-APK-URL $PUBLISH_APK_URL"; fi
+          if [ "$PUBLISH_JOB" = failure ] && [ "$class" = none ]; then echo "::warning title=DEV/TEST release publish failed::The APK is in the run's artifact, but the DEV/TEST prerelease could not be published."; fi
+          {
+            echo "### AutoBuild result: \`$class\`"
+            echo "- delivery: **$delivery**"
+            echo "- manual intervention required: **$manual**"
+            echo "- $reason"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$manual" = true ]; then
+            echo "::error title=MANUAL INTERVENTION REQUIRED::$reason"
+          elif [ "$class" != none ]; then
+            echo "::error title=AutoBuild failure ($class)::$reason"
+          fi
+          [ "$class" = none ]
