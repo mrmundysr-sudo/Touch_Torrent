@@ -215,3 +215,24 @@ For each meaningful validation: date, commit/branch, device or runner, test comm
 - Change: after resume, `forceReannounce()` and `forceDHTAnnounce()`, with a log line `resume <hash8>: asked trackers and DHT for peers`.
 - Not yet proven to fix the stall. Device test: pause and resume a Kiwix download and look for that log line and peers returning; also resume an Internet Archive download.
 - Kiwix tracker idea still not built (owner chose resume fix first).
+
+
+## 2026-11-23 UTC — On-device website source imports (CI only)
+- Branch claude/phone-provider-imports; base b10acbe; source 15de8f5; draft PR #1.
+- Run https://github.com/mrmundysr-sudo/Touch_Torrent/actions/runs/45111265792 (#74) succeeded. Search unit-test task executed (including new definition/parser/persistence cases and existing feed/catalog tests), then APK assembly and validation passed.
+- Artifact Touch-Torrent-debug-74, ID 14789108512; APK was retrieved and revalidated with the shared delivery script. Original CI ZIP digest matched published SHA-256.
+- No device test yet. Check file/link imports, invalid files, test preview/save, restart persistence, disable/remove, existing RSS/Torznab and search-to-download.
+- Scope/limits and work evidence: reports/2026-11-23-website-source-imports.md and ../WEBSITE_SOURCES.md.
+
+## 2026-11-23 UTC — Five restored built-in search sites
+- Application source 7282fa9 on claude/phone-provider-imports. Run 45112773847 (#76) passed search-module tests, APK assembly and validation.
+- Fixtures cover the five adapters, invalid hashes, JSON numeric/string fields, empty results, detail-page deferral and challenge-page errors.
+- Network probes here returned 200 for LinuxTracker, TorrentsCSV, Nyaa and apibay.org, 403 for 1337x. Actual LinuxTracker/Nyaa HTML matched the restored selectors; one LinuxTracker details page contained a magnet.
+- Retrieved CI artifact Touch-Torrent-debug-76 (14790317966), verified published ZIP digest and APK package/signature/launch/dex/size with shared delivery tooling. Not device-tested.
+- Next: source toggles, search, permitted download and Choose files on phone; 1337x may remain blocked. See reports/2026-11-23-restored-search-providers.md.
+
+## 2026-11-23 UTC — Version 2 imported source definitions
+- Source 1d3b5f6, CI run 45115823393 (#78): search unit tests executed successfully, APK assembly and validation passed.
+- New fixtures cover JSON arrays/paths and numeric fields, explicit empty sentinel, invalid responses/hashes, same-host deferred detail links, magnet extraction and v1/v2 round trips.
+- Retrieved CI artifact Touch-Torrent-debug-78, ID 14792080083; published ZIP digest matched and APK revalidated via shared delivery tooling. Not device-tested.
+- Owner device next: import a JSON definition; test/save; download a permitted result; import LinuxTracker details definition and check Choose files/Download. 1337x may return 403.

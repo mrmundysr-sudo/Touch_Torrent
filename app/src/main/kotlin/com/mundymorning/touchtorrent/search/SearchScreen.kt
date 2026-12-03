@@ -36,9 +36,20 @@ class SearchModel(val manager: SearchManager, private val prefs: SharedPreferenc
 
     /** Returns an error message, or null when the source was added. */
     fun addSource(name: String, type: SourceType, url: String, apiKey: String, allowInsecure: Boolean): String? {
+        if (type == SourceType.Website) return "Import a website definition first."
         SourceStore.validate(name, url, allowInsecure)?.let { return it }
         if (userSources.size >= SourceStore.MAX_SOURCES) return "You can add at most ${SourceStore.MAX_SOURCES} sources."
         val next = userSources + UserSource(SourceStore.newId(), name.trim(), type, url.trim(), apiKey.trim(), allowInsecure && UrlRules.needsInsecureConsent(url))
+        userSources = next
+        prefs.edit().putString(SOURCES_KEY, SourceStore.encode(next)).apply()
+        return null
+    }
+
+    fun addWebsite(definition: WebsiteDefinition): String? {
+        if (userSources.size >= SourceStore.MAX_SOURCES) return "You can add at most ${SourceStore.MAX_SOURCES} sources."
+        if (userSources.any { it.type == SourceType.Website && it.url == definition.searchUrl }) return "This website source is already added."
+        val next = userSources + UserSource(SourceStore.newId(), definition.name, SourceType.Website,
+            definition.searchUrl, "", definition = definition.json())
         userSources = next
         prefs.edit().putString(SOURCES_KEY, SourceStore.encode(next)).apply()
         return null
@@ -154,67 +165,7 @@ fun SearchScreen(
                 }) { Text("Remove ${p.name}") }
             }
         }
-        var showAdd by remember { mutableStateOf(false) }
-        var addName by remember { mutableStateOf("") }
-        var addUrl by remember { mutableStateOf("") }
-        var addKey by remember { mutableStateOf("") }
-        var addType by remember { mutableStateOf(SourceType.Torznab) }
-        var addInsecure by remember { mutableStateOf(false) }
-        var addMessage by remember { mutableStateOf("") }
-        Button(onClick = { showAdd = !showAdd }) { Text(if (showAdd) "Close" else "Add a source") }
-        if (showAdd) {
-            Text("Only add sources for content you have the right to download. You are responsible for the sources you add.")
-            Row {
-                SourceType.values().forEach { t ->
-                    Button(onClick = { addType = t }) { Text(if (addType == t) "● ${t.label}" else t.label) }
-                }
-            }
-            OutlinedTextField(
-                value = addName,
-                onValueChange = { addName = it },
-                label = { Text("Name") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = addUrl,
-                onValueChange = { addUrl = it },
-                label = { Text(if (addType == SourceType.Torznab) "Torznab address" else "Feed address (use {q} for the search words)") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (addType == SourceType.Torznab) {
-                OutlinedTextField(
-                    value = addKey,
-                    onValueChange = { addKey = it },
-                    label = { Text("API key (if the source needs one)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (UrlRules.needsInsecureConsent(addUrl)) {
-                Text(
-                    "Warning: this address is not encrypted (http://). Anyone on the same network, such as public wifi " +
-                        "or your mobile carrier, could read your searches, the results and any API key you enter. " +
-                        "Do not use a key or password that you also use anywhere else.",
-                )
-                Row {
-                    Checkbox(checked = addInsecure, onCheckedChange = { addInsecure = it })
-                    Text("I understand and accept this risk for this source")
-                }
-            }
-            Button(onClick = {
-                val err = model.addSource(addName, addType, addUrl, if (addType == SourceType.Torznab) addKey else "", addInsecure)
-                if (err == null) {
-                    addName = ""
-                    addUrl = ""
-                    addKey = ""
-                    addInsecure = false
-                    addMessage = "Source added."
-                    showAdd = false
-                } else {
-                    addMessage = err
-                }
-            }) { Text("Save source") }
-        }
-        if (addMessage.isNotEmpty()) Text(addMessage)
+        AddSourcePanel(model)
         Button(enabled = !model.loading, onClick = {
             val ids = enabledProviderIds(model, prefs)
             if (model.query.isBlank()) {

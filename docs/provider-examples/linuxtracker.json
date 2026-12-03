@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "name": "LinuxTracker (imported)",
+  "format": "html",
+  "searchUrl": "https://linuxtracker.org/index.php?page=torrents&search={q}&category=0&active=0",
+  "results": "table.torrent-table > tbody > tr",
+  "title": "td.torrent-name-cell > a.torrent-name",
+  "details": "td.torrent-name-cell > a.torrent-name",
+  "detailMagnet": "a[href^=\"magnet:?\"]"
+}

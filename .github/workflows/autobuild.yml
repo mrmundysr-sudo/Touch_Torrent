@@ -1,25 +1,19 @@
-# Touch AutoBuild caller (dev branches). Builds every claude/** push and manual dispatch; publishes nothing.
-# Pinned to the hub's reviewed release v1.2.0 (autobuild/RELEASES.md). Bump only through a reviewed edit.
 name: AutoBuild (dev branches)
-
 on:
   push:
     branches: ["claude/**"]
   workflow_dispatch:
-
 permissions:
-  contents: write   # ceiling for the shared workflow; only its fallback/housekeeping jobs use write (claude/** only)
-
+  contents: write
 concurrency:
   group: autobuild-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
-    uses: mrmundysr-sudo/touch-development/.github/workflows/android-build.yml@9388963cd9dab1c8871deb0b74b990c92acff739 # v1.2.0
+    uses: ./.github/workflows/android-build-local.yml
     with:
       artifact_name: Touch-Torrent-debug-${{ github.run_number }}
       project_dir: "."
       java_version: "17"
-      tasks: "assembleDebug"
-      # No sdk_packages: AGP fetches the compileSdk platform (android-37.1) itself, as TorrentSearch's own CI relies on.
+      tasks: ":search:testDebugUnitTest assembleDebug"
+      retention_days: 14

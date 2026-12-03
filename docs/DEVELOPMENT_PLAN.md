@@ -106,3 +106,13 @@ Read relevant docs/knowledge and component registry before substantial implement
 
 ## Open implementation questions
 App package ID, minimum Android version, exact dependencies/provider availability, metadata sources and distribution/monetization remain to be established. Do not silently adopt paid services.
+
+## Owner-authorized extension — website source imports (2026-11-22)
+- Add and test source definitions directly on Android, without a separate server.
+- Preserve RSS/Atom and Torznab settings; make website imports the first option and Torznab advanced.
+- Implemented on `claude/phone-provider-imports`; CI and device verification tracked in branch handoff.
+- Definition schema and supported limitations: docs/WEBSITE_SOURCES.md.
+
+## Owner-authorized extension — restored built-in sources
+- Restore LinuxTracker, TorrentsCSV, Nyaa, 1337x and The Pirate Bay on claude/phone-provider-imports.
+- Keep existing providers and imports. Verify parsers, build and download-resolution wiring; distinguish synthetic tests from live site/device verification.

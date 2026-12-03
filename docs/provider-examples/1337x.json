@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "name": "1337x (imported)",
+  "format": "html",
+  "searchUrl": "https://1337x.to/search/{q}/1/",
+  "results": "table.table-list > tbody > tr",
+  "title": "td.name > a:nth-child(2)",
+  "details": "td.name > a:nth-child(2)",
+  "detailMagnet": "a[href^=\"magnet:?\"]"
+}
